@@ -28,29 +28,23 @@ import java.util.SortedMap;
 /**
  * The model class of an instance of a service, which is used for service registration and discovery.
  * <p>
- *
+ * 服务实例
  * @since 2.7.5
  */
 public interface ServiceInstance extends Serializable {
 
     /**
      * The name of service that current instance belongs to.
-     *
-     * @return non-null
      */
     String getServiceName();
 
     /**
      * The hostname of the registered service instance.
-     *
-     * @return non-null
      */
     String getHost();
 
     /**
      * The port of the registered service instance.
-     *
-     * @return the positive integer if present
      */
     int getPort();
 
@@ -78,7 +72,7 @@ public interface ServiceInstance extends Serializable {
 
     /**
      * The key / value pair metadata associated with the service instance.
-     *
+     * 元数据
      * @return non-null, mutable and unsorted {@link Map}
      */
     Map<String, String> getMetadata();
@@ -89,6 +83,9 @@ public interface ServiceInstance extends Serializable {
 
     void setRegistryCluster(String registryCluster);
 
+    /**
+     * 扩展参数
+     */
     Map<String, String> getExtendParams();
 
     String getExtendParam(String key);
@@ -101,6 +98,9 @@ public interface ServiceInstance extends Serializable {
 
     Map<String, String> getAllParams();
 
+    /**
+     * 应用级别
+     */
     void setApplicationModel(ApplicationModel applicationModel);
 
     @Transient
@@ -133,6 +133,9 @@ public interface ServiceInstance extends Serializable {
         return getMetadata().getOrDefault(name, defaultValue);
     }
 
+    /**
+     * 获取元数据
+     */
     MetadataInfo getServiceMetadata();
 
     void setServiceMetadata(MetadataInfo serviceMetadata);

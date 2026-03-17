@@ -56,6 +56,9 @@ import static org.apache.dubbo.common.constants.RegistryConstants.DYNAMIC_KEY;
 import static org.apache.dubbo.common.constants.RegistryConstants.PROVIDERS_CATEGORY;
 import static org.apache.dubbo.common.constants.RegistryConstants.ROUTERS_CATEGORY;
 
+/**
+ * zk注中心
+ */
 public class ZookeeperRegistry extends CacheableFailbackRegistry {
 
     private static final ErrorTypeAwareLogger logger = LoggerFactory.getErrorTypeAwareLogger(ZookeeperRegistry.class);
@@ -63,7 +66,6 @@ public class ZookeeperRegistry extends CacheableFailbackRegistry {
     private static final String DEFAULT_ROOT = "dubbo";
 
     private final String root;
-
     private final Set<String> anyServices = new ConcurrentHashSet<>();
 
     private final ConcurrentMap<URL, ConcurrentMap<NotifyListener, ChildListener>> zkListeners =
@@ -73,11 +75,9 @@ public class ZookeeperRegistry extends CacheableFailbackRegistry {
 
     public ZookeeperRegistry(URL url, ZookeeperClientManager zookeeperClientManager) {
         super(url);
-
         if (url.isAnyHost()) {
             throw new IllegalStateException("registry address == null");
         }
-
         String group = url.getGroup(DEFAULT_ROOT);
         if (!group.startsWith(PATH_SEPARATOR)) {
             group = PATH_SEPARATOR + group;

@@ -51,12 +51,10 @@ public class MetadataReportConfig extends AbstractConfig {
      * The protocol for the metadata center.
      */
     private String protocol;
-
     /**
      * The address of the metadata center.
      */
     private String address;
-
     /**
      * The default port for the metadata center.
      */
@@ -132,9 +130,9 @@ public class MetadataReportConfig extends AbstractConfig {
      * Whether to report metadata.
      */
     private Boolean reportMetadata;
-
     /**
      * Whether to report definition.
+     * 是否上报服务
      */
     private Boolean reportDefinition;
 

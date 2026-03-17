@@ -48,19 +48,19 @@ public class DubboSpringInitializer {
 
     public DubboSpringInitializer() {}
 
+    /**
+     * 注册dubbo bean定义
+     */
     public static void initialize(BeanDefinitionRegistry registry) {
-
         // prepare context and do customize
+        // 上下文
         DubboSpringInitContext context = new DubboSpringInitContext();
-
         // Spring ApplicationContext may not ready at this moment (e.g. load from xml), so use registry as key
         if (REGISTRY_CONTEXT_MAP.putIfAbsent(registry, context) != null) {
             return;
         }
-
         // find beanFactory
         ConfigurableListableBeanFactory beanFactory = findBeanFactory(registry);
-
         // init dubbo context
         initContext(context, registry, beanFactory);
     }
@@ -104,11 +104,9 @@ public class DubboSpringInitializer {
             ConfigurableListableBeanFactory beanFactory) {
         context.setRegistry(registry);
         context.setBeanFactory(beanFactory);
-
         // customize context, you can change the bind module model via DubboSpringInitCustomizer SPI
         customize(context);
-
-        // init ModuleModel
+        // 初始化ModuleModel
         ModuleModel moduleModel = context.getModuleModel();
         if (moduleModel == null) {
             ApplicationModel applicationModel;
@@ -118,10 +116,10 @@ public class DubboSpringInitializer {
                 logger.info("Use default application: " + applicationModel.getDesc());
             } else {
                 // create a new application instance for later spring context
+                // 创建ApplicationModel
                 applicationModel = FrameworkModel.defaultModel().newApplication();
                 logger.info("Create new application: " + applicationModel.getDesc());
             }
-
             // init ModuleModel
             moduleModel = applicationModel.getDefaultModule();
             context.setModuleModel(moduleModel);
@@ -129,24 +127,20 @@ public class DubboSpringInitializer {
         } else {
             logger.info("Use module model from customizer: " + moduleModel.getDesc());
         }
-        logger.info(
-                "Bind " + moduleModel.getDesc() + " to spring container: " + ObjectUtils.identityToString(registry));
-
+        logger.info("Bind " + moduleModel.getDesc() + " to spring container: " + ObjectUtils.identityToString(registry));
         // set module attributes
         Map<String, Object> moduleAttributes = context.getModuleAttributes();
-        if (moduleAttributes.size() > 0) {
+        if (!moduleAttributes.isEmpty()) {
             moduleModel.getAttributes().putAll(moduleAttributes);
         }
-
-        // bind dubbo initialization context to spring context
+        // 向spring容器注册DubboSpringInitContext ApplicationModel ModuleModel
         registerContextBeans(beanFactory, context);
-
         // mark context as bound
         context.markAsBound();
+        // spring负责管理Module的生命周期
         moduleModel.setLifeCycleManagedExternally(true);
-
         if (!AotWithSpringDetector.useGeneratedArtifacts()) {
-            // register common beans
+            // 注册通用bean
             DubboBeanUtils.registerCommonBeans(registry);
         }
     }
@@ -171,14 +165,16 @@ public class DubboSpringInitializer {
 
     private static void registerContextBeans(
             ConfigurableListableBeanFactory beanFactory, DubboSpringInitContext context) {
-        // register singleton
+        // 注册DubboSpringInitContext bean
         if (!beanFactory.containsSingleton(DubboSpringInitContext.class.getName())) {
             registerSingleton(beanFactory, context);
         }
+        // 注册ApplicationModel bean
         if (!beanFactory.containsSingleton(
                 context.getApplicationModel().getClass().getName())) {
             registerSingleton(beanFactory, context.getApplicationModel());
         }
+        // 注册ModelModel bean
         if (!beanFactory.containsSingleton(context.getModuleModel().getClass().getName())) {
             registerSingleton(beanFactory, context.getModuleModel());
         }
@@ -198,7 +194,6 @@ public class DubboSpringInitializer {
     }
 
     private static void customize(DubboSpringInitContext context) {
-
         // find initialization customizers
         Set<DubboSpringInitCustomizer> customizers = FrameworkModel.defaultModel()
                 .getExtensionLoader(DubboSpringInitCustomizer.class)
@@ -206,7 +201,6 @@ public class DubboSpringInitializer {
         for (DubboSpringInitCustomizer customizer : customizers) {
             customizer.customize(context);
         }
-
         // load customizers in thread local holder
         DubboSpringInitCustomizerHolder customizerHolder = DubboSpringInitCustomizerHolder.get();
         customizers = customizerHolder.getCustomizers();

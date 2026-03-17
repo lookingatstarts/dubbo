@@ -661,6 +661,9 @@ public /*final**/ class URL implements Serializable {
         return putAttribute(CommonConstants.SCOPE_MODEL, scopeModel);
     }
 
+    /**
+     * 属性值：存储ScopeModel
+     */
     public ScopeModel getScopeModel() {
         return (ScopeModel) getAttribute(CommonConstants.SCOPE_MODEL);
     }
@@ -1284,8 +1287,6 @@ public /*final**/ class URL implements Serializable {
 
     /**
      * The format is "{interface}:[version]:[group]"
-     *
-     * @return
      */
     public String getColonSeparatedKey() {
         StringBuilder serviceNameBuilder = new StringBuilder();

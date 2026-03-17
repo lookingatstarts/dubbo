@@ -52,6 +52,7 @@ public @interface Parameter {
 
     /**
      * If attribute=false, ignore it when processing refresh()/getMetadata()/equals()/toString()
+     * 如果为false,在处理refresh getMetadata equals toString会被忽略
      */
     boolean attribute() default true;
 

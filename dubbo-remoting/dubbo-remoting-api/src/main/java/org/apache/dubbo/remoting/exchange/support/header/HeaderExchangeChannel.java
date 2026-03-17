@@ -66,6 +66,10 @@ final class HeaderExchangeChannel implements ExchangeChannel {
                 .orElse(DEFAULT_TIMEOUT);
     }
 
+    /**
+     * Channel是transporter层
+     * 创建HeaderExchangerChannel
+     */
     static HeaderExchangeChannel getOrAddChannel(Channel ch) {
         if (ch == null) {
             return null;

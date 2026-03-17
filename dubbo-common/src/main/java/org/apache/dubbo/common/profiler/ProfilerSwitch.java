@@ -21,6 +21,7 @@ import java.util.concurrent.atomic.AtomicReference;
 
 /**
  * TODO
+ * 线程分析器
  */
 public class ProfilerSwitch {
     private static final AtomicBoolean enableDetailProfiler = new AtomicBoolean(false);

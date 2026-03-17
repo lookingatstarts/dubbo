@@ -49,14 +49,12 @@ import static org.springframework.util.ObjectUtils.nullSafeEquals;
 /**
  * An ApplicationListener to control Dubbo application.
  */
-public class DubboDeployApplicationListener
-        implements ApplicationListener<ApplicationContextEvent>, ApplicationContextAware, Ordered {
+public class DubboDeployApplicationListener implements ApplicationListener<ApplicationContextEvent>, ApplicationContextAware, Ordered {
 
     private static final ErrorTypeAwareLogger logger =
             LoggerFactory.getErrorTypeAwareLogger(DubboDeployApplicationListener.class);
 
     private ApplicationContext applicationContext;
-
     private ApplicationModel applicationModel;
     private ModuleModel moduleModel;
 
@@ -157,34 +155,37 @@ public class DubboDeployApplicationListener
         }
     }
 
+    /**
+     *  spring上下文刷新事件
+     */
     private void onContextRefreshedEvent(ContextRefreshedEvent event) {
         ModuleDeployer deployer = moduleModel.getDeployer();
         Assert.notNull(deployer, "Module deployer is null");
         Object singletonMutex = LockUtils.getSingletonMutex(applicationContext);
-        // start module
-        Future future = null;
+        Future future;
+        // 开启启动dubbo服务
         synchronized (singletonMutex) {
             future = deployer.start();
         }
-
-        // if the module does not start in background, await finish
-        if (!deployer.isBackground()) {
-            try {
-                future.get();
-            } catch (InterruptedException e) {
-                logger.warn(
-                        CONFIG_FAILED_START_MODEL,
-                        "",
-                        "",
-                        "Interrupted while waiting for dubbo module start: " + e.getMessage());
-            } catch (Exception e) {
-                logger.warn(
-                        CONFIG_FAILED_START_MODEL,
-                        "",
-                        "",
-                        "An error occurred while waiting for dubbo module start: " + e.getMessage(),
-                        e);
-            }
+        if (deployer.isBackground()) {
+            return;
+        }
+        // 如果不是后台启动，阻塞等待dubbo启动
+        try {
+            future.get();
+        } catch (InterruptedException e) {
+            logger.warn(
+                    CONFIG_FAILED_START_MODEL,
+                    "",
+                    "",
+                    "Interrupted while waiting for dubbo module start: " + e.getMessage());
+        } catch (Exception e) {
+            logger.warn(
+                    CONFIG_FAILED_START_MODEL,
+                    "",
+                    "",
+                    "An error occurred while waiting for dubbo module start: " + e.getMessage(),
+                    e);
         }
     }
 

@@ -63,25 +63,46 @@ import static org.apache.dubbo.registry.client.metadata.ServiceInstanceMetadataU
  * Each service discovery is bond to one application.
  */
 public abstract class AbstractServiceDiscovery implements ServiceDiscovery {
-    private final ErrorTypeAwareLogger logger = LoggerFactory.getErrorTypeAwareLogger(AbstractServiceDiscovery.class);
-    private volatile boolean isDestroy;
 
+    private final ErrorTypeAwareLogger logger = LoggerFactory.getErrorTypeAwareLogger(AbstractServiceDiscovery.class);
+
+    private volatile boolean isDestroy;
+    /**
+     * 应用程序名称application name
+     */
     protected final String serviceName;
+    /**
+     * 当前服务实例
+     */
     protected volatile ServiceInstance serviceInstance;
+    /**
+     * 应用中的服务信息
+     */
     protected volatile MetadataInfo metadataInfo;
+    /**
+     * map.key =  revision
+     */
     protected final ConcurrentHashMap<String, MetadataInfoStat> metadataInfos = new ConcurrentHashMap<>();
     protected volatile ScheduledFuture<?> refreshCacheFuture;
+    /**
+     * 元数据中心
+     */
     protected MetadataReport metadataReport;
+    /**
+     * 元数据中心类型：local / remote
+     */
     protected String metadataType;
+    /**
+     * 缓存MetadataInfo
+     */
     protected final MetaCacheManager metaCacheManager;
     protected URL registryURL;
-
     protected Set<ServiceInstancesChangedListener> instanceListeners = new ConcurrentHashSet<>();
-
     protected ApplicationModel applicationModel;
 
     public AbstractServiceDiscovery(ApplicationModel applicationModel, URL registryURL) {
         this(applicationModel, applicationModel.getApplicationName(), registryURL);
+        // 元数据管理器
         MetadataReportInstance metadataReportInstance =
                 applicationModel.getBeanFactory().getBean(MetadataReportInstance.class);
         this.metadataType = metadataReportInstance.getMetadataType();
@@ -96,6 +117,7 @@ public abstract class AbstractServiceDiscovery implements ServiceDiscovery {
         this.applicationModel = applicationModel;
         this.serviceName = serviceName;
         this.registryURL = registryURL;
+        // 创建MetadataInfo
         this.metadataInfo = new MetadataInfo(serviceName);
         boolean localCacheEnabled = registryURL.getParameter(REGISTRY_LOCAL_FILE_CACHE_ENABLED, true);
         this.metaCacheManager = new MetaCacheManager(
@@ -113,32 +135,39 @@ public abstract class AbstractServiceDiscovery implements ServiceDiscovery {
         startRefreshCache(metadataInfoCacheExpireTime / 2, metadataInfoCacheSize, metadataInfoCacheExpireTime);
     }
 
+    /**
+     * 移除metadataInfos过期的MetadataInfo
+     */
     private void removeExpiredMetadataInfo(int metadataInfoCacheSize, int metadataInfoCacheExpireTime) {
         Long nextTime = null;
         // Cache cleanup is only required when the cache size exceeds the cache limit.
+        // 只有当缓存超过大小限制了才清理
         if (metadataInfos.size() > metadataInfoCacheSize) {
             List<MetadataInfoStat> values = new ArrayList<>(metadataInfos.values());
-            // Place the earliest data at the front
+            // 根据updateTime从小到大排序
             values.sort(Comparator.comparingLong(MetadataInfoStat::getUpdateTime));
             for (MetadataInfoStat v : values) {
                 long time = System.currentTimeMillis() - v.getUpdateTime();
                 if (time > metadataInfoCacheExpireTime) {
                     metadataInfos.remove(v.metadataInfo.getRevision(), v);
                 } else {
-                    // Calculate how long it will take for the next task to start
+                    // 下次更新时间
                     nextTime = metadataInfoCacheExpireTime - time;
                     break;
                 }
             }
         }
-        // If there is no metadata to clean up this time, the next task will start within half of the cache expiration
-        // time.
+        // If there is no metadata to clean up this time,
+        // the next task will start within half of the cache expiration time.
         startRefreshCache(
                 nextTime == null ? metadataInfoCacheExpireTime / 2 : nextTime,
                 metadataInfoCacheSize,
                 metadataInfoCacheExpireTime);
     }
 
+    /**
+     * 启动刷新缓存任务
+     */
     private void startRefreshCache(long nextTime, int metadataInfoCacheSize, int metadataInfoCacheExpireTime) {
         this.refreshCacheFuture = applicationModel
                 .getFrameworkModel()
@@ -156,6 +185,7 @@ public abstract class AbstractServiceDiscovery implements ServiceDiscovery {
         if (isDestroy) {
             return;
         }
+        // 创建ServiceInstance
         if (this.serviceInstance == null) {
             ServiceInstance serviceInstance = createServiceInstance(this.metadataInfo);
             if (!isValidInstance(serviceInstance)) {
@@ -166,7 +196,9 @@ public abstract class AbstractServiceDiscovery implements ServiceDiscovery {
         boolean revisionUpdated = calOrUpdateInstanceRevision(this.serviceInstance);
         if (revisionUpdated) {
             try {
+                // 上报元数据
                 reportMetadata(this.metadataInfo);
+                // 注册实例
                 doRegister(this.serviceInstance);
             } catch (Exception e) {
                 this.serviceInstance = null;
@@ -185,11 +217,9 @@ public abstract class AbstractServiceDiscovery implements ServiceDiscovery {
         if (isDestroy) {
             return;
         }
-
         if (this.serviceInstance == null) {
             register();
         }
-
         if (!isValidInstance(this.serviceInstance)) {
             return;
         }
@@ -310,6 +340,9 @@ public abstract class AbstractServiceDiscovery implements ServiceDiscovery {
         return isDestroy;
     }
 
+    /**
+     * 注册接口服务
+     */
     @Override
     public void register(URL url) {
         metadataInfo.addService(url);
@@ -348,9 +381,7 @@ public abstract class AbstractServiceDiscovery implements ServiceDiscovery {
      */
     protected void doUpdate(ServiceInstance oldServiceInstance, ServiceInstance newServiceInstance) {
         this.doUnregister(oldServiceInstance);
-
         this.serviceInstance = newServiceInstance;
-
         if (!EMPTY_REVISION.equals(getExportedServicesRevision(newServiceInstance))) {
             reportMetadata(newServiceInstance.getServiceMetadata());
             this.doRegister(newServiceInstance);
@@ -368,6 +399,9 @@ public abstract class AbstractServiceDiscovery implements ServiceDiscovery {
 
     protected abstract void doDestroy() throws Exception;
 
+    /**
+     * 创建服务实例
+     */
     protected ServiceInstance createServiceInstance(MetadataInfo metadataInfo) {
         DefaultServiceInstance instance = new DefaultServiceInstance(serviceName, applicationModel);
         instance.setServiceMetadata(metadataInfo);
@@ -376,6 +410,9 @@ public abstract class AbstractServiceDiscovery implements ServiceDiscovery {
         return instance;
     }
 
+    /**
+     * 计算并更新实例revision
+     */
     protected boolean calOrUpdateInstanceRevision(ServiceInstance instance) {
         String existingInstanceRevision = getExportedServicesRevision(instance);
         MetadataInfo metadataInfo = instance.getServiceMetadata();
@@ -387,6 +424,9 @@ public abstract class AbstractServiceDiscovery implements ServiceDiscovery {
         return false;
     }
 
+    /**
+     * 上报元数据中心
+     */
     protected void reportMetadata(MetadataInfo metadataInfo) {
         if (metadataInfo == null) {
             return;
@@ -397,6 +437,7 @@ public abstract class AbstractServiceDiscovery implements ServiceDiscovery {
             if ((DEFAULT_METADATA_STORAGE_TYPE.equals(metadataType) && metadataReport.shouldReportMetadata())
                     || REMOTE_METADATA_STORAGE_TYPE.equals(metadataType)) {
                 MetricsEventBus.post(MetadataEvent.toPushEvent(applicationModel), () -> {
+                    // 发布元数据
                     metadataReport.publishAppMetadata(identifier, metadataInfo);
                     return null;
                 });
@@ -439,7 +480,11 @@ public abstract class AbstractServiceDiscovery implements ServiceDiscovery {
         return stringBuilder.toString();
     }
 
-    private static class MetadataInfoStat {
+    /**
+     * MedataInfo + updateTime
+     */
+    public static class MetadataInfoStat {
+
         private final MetadataInfo metadataInfo;
         private final long updateTime = System.currentTimeMillis();
 

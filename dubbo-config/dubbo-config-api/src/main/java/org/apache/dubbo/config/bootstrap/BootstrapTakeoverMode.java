@@ -19,7 +19,9 @@ package org.apache.dubbo.config.bootstrap;
 import org.apache.dubbo.config.ServiceConfig;
 
 /**
- * Mode of which of DubboBootstrap lifecycle being takeover
+ * Mode of which of DubboBootstrap lifecycle being takeover(接管)
+ * DubboBootstrap生命周期接管模式
+ *
  * SPRING: will be controlled by spring context
  * MANUAL: will be controlled by users, after all services init, should call {@link DubboBootstrap#start()} to init app-level env
  * AUTO: env will be init once {@link ServiceConfig#export()} finished

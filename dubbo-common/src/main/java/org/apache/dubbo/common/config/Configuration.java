@@ -141,6 +141,9 @@ public interface Configuration {
         return value != null ? value : defaultValue;
     }
 
+    /**
+     * 模版方法设计模式
+     */
     Object getInternalProperty(String key);
 
     /**
@@ -157,19 +160,16 @@ public interface Configuration {
     default <T> T convert(Class<T> cls, String key, T defaultValue) {
         // we only process String properties for now
         String value = (String) getProperty(key);
-
         if (value == null) {
             return defaultValue;
         }
-
         Object obj = value;
         if (cls.isInstance(value)) {
             return cls.cast(value);
         }
-
-        if (Boolean.class.equals(cls) || Boolean.TYPE.equals(cls)) {
+        if (Boolean.class.equals(cls) || Boolean.TYPE.equals(cls)) { // boolean类型
             obj = Boolean.valueOf(value);
-        } else if (Number.class.isAssignableFrom(cls) || cls.isPrimitive()) {
+        } else if (Number.class.isAssignableFrom(cls) || cls.isPrimitive()) { // Number类型或者基本数据类型
             if (Integer.class.equals(cls) || Integer.TYPE.equals(cls)) {
                 obj = Integer.valueOf(value);
             } else if (Long.class.equals(cls) || Long.TYPE.equals(cls)) {
@@ -183,10 +183,9 @@ public interface Configuration {
             } else if (Double.class.equals(cls) || Double.TYPE.equals(cls)) {
                 obj = Double.valueOf(value);
             }
-        } else if (cls.isEnum()) {
+        } else if (cls.isEnum()) { // 枚举
             obj = Enum.valueOf(cls.asSubclass(Enum.class), value);
         }
-
         return cls.cast(obj);
     }
 

@@ -16,6 +16,13 @@
  */
 package org.apache.dubbo.metadata.report.identifier;
 
+/**
+ * 元数据唯一凭证
+ * 1、接口-app 映射关系
+ * 2、接口配置元数据
+ * 3、provider上报的数据
+ * 4、consumer上报的数据
+ */
 public interface BaseMetadataIdentifier {
 
     String getUniqueKey(KeyTypeEnum keyType);

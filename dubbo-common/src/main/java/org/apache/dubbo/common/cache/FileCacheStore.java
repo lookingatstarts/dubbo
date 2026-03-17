@@ -49,18 +49,28 @@ import static org.apache.dubbo.common.constants.LoggerCodeConstants.COMMON_CACHE
 public class FileCacheStore {
     private static final ErrorTypeAwareLogger logger = LoggerFactory.getErrorTypeAwareLogger(FileCacheStore.class);
 
+    /**
+     * 存储路径
+     */
     private final String cacheFilePath;
     private final File cacheFile;
     private final File lockFile;
+    /**
+     * 锁
+     */
     private final FileLock directoryLock;
 
-    private FileCacheStore(String cacheFilePath, File cacheFile, File lockFile, FileLock directoryLock) {
+    private FileCacheStore(String cacheFilePath, File cacheFile,
+            File lockFile, FileLock directoryLock) {
         this.cacheFilePath = cacheFilePath;
         this.cacheFile = cacheFile;
         this.lockFile = lockFile;
         this.directoryLock = directoryLock;
     }
 
+    /**
+     * 加载缓存
+     */
     public synchronized Map<String, String> loadCache(int entrySize) throws IOException {
         Map<String, String> properties = new HashMap<>();
         try (BufferedReader reader = new BufferedReader(new FileReader(cacheFile))) {
@@ -75,7 +85,6 @@ public class FileCacheStore {
                 }
                 line = reader.readLine();
             }
-
             if (count > entrySize) {
                 logger.warn(
                         COMMON_CACHE_MAX_FILE_SIZE_LIMIT_EXCEED,
@@ -85,12 +94,14 @@ public class FileCacheStore {
             }
         } catch (IOException e) {
             logger.warn(COMMON_CACHE_PATH_INACCESSIBLE, "inaccessible of cache path", "", "Load cache failed ", e);
-
             throw e;
         }
         return properties;
     }
 
+    /**
+     * 解锁
+     */
     private void unlock() {
         if (directoryLock != null && directoryLock.isValid()) {
             try {
@@ -98,40 +109,35 @@ public class FileCacheStore {
                 directoryLock.channel().close();
                 deleteFile(lockFile);
             } catch (IOException e) {
-                logger.error(
-                        COMMON_CACHE_PATH_INACCESSIBLE,
-                        "inaccessible of cache path",
-                        "",
-                        "Failed to release cache path's lock file:" + lockFile,
-                        e);
-
+                logger.error(COMMON_CACHE_PATH_INACCESSIBLE,
+                        "inaccessible of cache path", "",
+                        "Failed to release cache path's lock file:" + lockFile, e);
                 throw new RuntimeException("Failed to release cache path's lock file:" + lockFile, e);
             }
         }
     }
 
-    public synchronized void refreshCache(Map<String, String> properties, String comment, long maxFileSize) {
+    /**
+     * 刷新缓存
+     */
+    public synchronized void refreshCache(Map<String, String> properties,
+            String comment, long maxFileSize) {
         if (CollectionUtils.isEmptyMap(properties)) {
             return;
         }
-
         try (LimitedLengthBufferedWriter bw = new LimitedLengthBufferedWriter(
                 new OutputStreamWriter(new FileOutputStream(cacheFile, false), StandardCharsets.UTF_8), maxFileSize)) {
-
-            bw.write("#" + comment);
+            bw.write("#" + comment); // 注释
             bw.newLine();
-            bw.write("#" + new Date());
+            bw.write("#" + new Date()); // 时间
             bw.newLine();
-
             for (Map.Entry<String, String> e : properties.entrySet()) {
                 String key = e.getKey();
                 String val = e.getValue();
                 bw.write(key + "=" + val);
                 bw.newLine();
             }
-
             bw.flush();
-
             long remainSize = bw.getRemainSize();
             if (remainSize < 0) {
                 logger.warn(
@@ -146,10 +152,11 @@ public class FileCacheStore {
         }
     }
 
+    /**
+     * 删除文件
+     */
     private static void deleteFile(File f) {
-
         Path pathOfFile = f.toPath();
-
         try {
             Files.delete(pathOfFile);
         } catch (IOException ioException) {
@@ -157,6 +164,9 @@ public class FileCacheStore {
         }
     }
 
+    /**
+     *
+     */
     public synchronized void destroy() {
         unlock();
         FileCacheStoreFactory.removeCache(cacheFilePath);
@@ -201,6 +211,7 @@ public class FileCacheStore {
 
     /**
      * An empty (or fallback) implementation of FileCacheStore. Used when cache file creation failed.
+     * 空实现
      */
     protected static class Empty extends FileCacheStore {
 

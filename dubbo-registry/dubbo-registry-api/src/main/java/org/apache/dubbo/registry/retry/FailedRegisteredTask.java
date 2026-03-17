@@ -30,6 +30,7 @@ public final class FailedRegisteredTask extends AbstractRetryTask {
 
     @Override
     protected void doRetry(URL url, FailbackRegistry registry, Timeout timeout) {
+        // 重试注册，注册成功后删除任务
         registry.doRegister(url);
         registry.removeFailedRegisteredTask(url);
     }

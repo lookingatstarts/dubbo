@@ -23,6 +23,7 @@ import java.util.concurrent.Future;
 
 /**
  * Export/refer services of module
+ * 暴露/引用服务
  */
 public interface ModuleDeployer extends Deployer<ModuleModel> {
 
@@ -40,6 +41,9 @@ public interface ModuleDeployer extends Deployer<ModuleModel> {
 
     boolean isInitialized();
 
+    /**
+     * ReferenceConfigBase缓存
+     */
     ReferenceCache getReferenceCache();
 
     void registerServiceInstance();

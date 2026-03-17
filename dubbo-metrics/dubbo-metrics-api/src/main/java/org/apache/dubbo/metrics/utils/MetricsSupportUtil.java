@@ -18,6 +18,9 @@ package org.apache.dubbo.metrics.utils;
 
 import org.apache.dubbo.common.utils.ClassUtils;
 
+/**
+ * 使用Micrometer收集监控数据
+ */
 public class MetricsSupportUtil {
 
     public static boolean isSupportMetrics() {

@@ -31,7 +31,6 @@ public class ServiceMetadata extends BaseServiceMetadata {
 
     private String defaultGroup;
     private Class<?> serviceType;
-
     private Object target;
 
     /**

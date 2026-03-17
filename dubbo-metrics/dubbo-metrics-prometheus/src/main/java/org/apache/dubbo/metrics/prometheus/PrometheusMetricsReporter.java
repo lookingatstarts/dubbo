@@ -46,6 +46,8 @@ import static org.apache.dubbo.common.constants.MetricsConstants.PROMETHEUS_PUSH
 
 /**
  * Metrics reporter for prometheus.
+ *
+ * 使用prometheus作为Metrics上报器
  */
 public class PrometheusMetricsReporter extends AbstractMetricsReporter {
 
@@ -84,7 +86,6 @@ public class PrometheusMetricsReporter extends AbstractMetricsReporter {
             if (!StringUtils.isBlank(username)) {
                 pushGateway.setConnectionFactory(new BasicAuthHttpConnectionFactory(username, password));
             }
-
             pushJobExecutor.scheduleWithFixedDelay(
                     () -> push(pushGateway, job), pushInterval, pushInterval, TimeUnit.SECONDS);
         }

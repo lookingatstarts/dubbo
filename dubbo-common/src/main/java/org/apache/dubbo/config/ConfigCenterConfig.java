@@ -39,6 +39,7 @@ import static org.apache.dubbo.config.Constants.CONFIG_APP_CONFIGFILE_KEY;
 import static org.apache.dubbo.config.Constants.ZOOKEEPER_PROTOCOL;
 
 /**
+ * 配置中心配置
  * Configuration for the config center.
  */
 public class ConfigCenterConfig extends AbstractConfig {
@@ -107,11 +108,14 @@ public class ConfigCenterConfig extends AbstractConfig {
     /**
      * Key mapping for properties files. Most of the time, you do not need to change this parameter.
      * Default value is CommonConstants.DEFAULT_DUBBO_PROPERTIES.
+     *
+     * 配置中心全局配置文件的名称，默认dubbo.properties
      */
     private String configFile;
 
     /**
      * The properties file under 'configFile' is global shared, while '.properties' under this one is limited only to this application.
+     * 配置中心应用级别的配置文件的名称
      */
     private String appConfigFile;
 
@@ -123,12 +127,10 @@ public class ConfigCenterConfig extends AbstractConfig {
      * </dubbo:config-center>
      */
     private Map<String, String> parameters;
-
     /**
      * External configuration for the config center.
      */
     private Map<String, String> externalConfiguration;
-
     /**
      * Application-specific external configuration for the config center.
      */
@@ -143,7 +145,6 @@ public class ConfigCenterConfig extends AbstractConfig {
     @Override
     protected void checkDefault() {
         super.checkDefault();
-
         if (namespace == null) {
             namespace = CommonConstants.DUBBO;
         }

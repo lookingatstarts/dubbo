@@ -389,7 +389,7 @@ public class UrlUtils {
     }
 
     public static boolean isMatchCategory(String category, String categories) {
-        if (categories == null || categories.length() == 0) {
+        if (categories == null || categories.isEmpty()) {
             return DEFAULT_CATEGORY.equals(category);
         } else if (categories.contains(ANY_VALUE)) {
             return true;
@@ -400,35 +400,36 @@ public class UrlUtils {
         }
     }
 
+    /**
+     * 是否匹配
+     * todo
+     */
     public static boolean isMatch(URL consumerUrl, URL providerUrl) {
         String consumerInterface = consumerUrl.getServiceInterface();
         String providerInterface = providerUrl.getServiceInterface();
-
         // FIXME accept providerUrl with '*' as interface name, after carefully thought about all possible scenarios I
         // think it's ok to add this condition.
-
         // Return false if the consumer interface is not equals the provider interface,
         // except one of the interface configurations is equals '*' (i.e. any value).
+        // 比较interface
         if (!(ANY_VALUE.equals(consumerInterface)
                 || ANY_VALUE.equals(providerInterface)
                 || StringUtils.isEquals(consumerInterface, providerInterface))) {
             return false;
         }
-
         // If the category of provider URL does not match the category of consumer URL.
         // Usually, the provider URL's category is empty, and the default category ('providers') is present.
         // Hence, the category of the provider URL is 'providers'.
         // Through observing of debugging process, I found that the category of the consumer URL is
         // 'providers,configurators,routers'.
+        // 比较category
         if (!isMatchCategory(providerUrl.getCategory(DEFAULT_CATEGORY), consumerUrl.getCategory(DEFAULT_CATEGORY))) {
             return false;
         }
-
         // If the provider is not enabled, return false.
         if (!providerUrl.getParameter(ENABLED_KEY, true) && !ANY_VALUE.equals(consumerUrl.getParameter(ENABLED_KEY))) {
             return false;
         }
-
         // Obtain consumer's group, version and classifier.
         String consumerGroup = consumerUrl.getGroup();
         String consumerVersion = consumerUrl.getVersion();
@@ -448,7 +449,6 @@ public class UrlUtils {
         boolean classifierMatches = consumerClassifier == null
                 || ANY_VALUE.equals(consumerClassifier)
                 || StringUtils.isEquals(consumerClassifier, providerClassifier);
-
         return groupMatches && versionMatches && classifierMatches;
     }
 
@@ -516,6 +516,9 @@ public class UrlUtils {
                 && PROVIDERS_CATEGORY.equals(url.getCategory(PROVIDERS_CATEGORY));
     }
 
+    /**
+     * 是否为RegistryProtocol
+     */
     public static boolean isRegistry(URL url) {
         return REGISTRY_PROTOCOL.equals(url.getProtocol())
                 || SERVICE_REGISTRY_PROTOCOL.equalsIgnoreCase(url.getProtocol())

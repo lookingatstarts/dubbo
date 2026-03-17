@@ -21,13 +21,20 @@ import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
 
 public class ProfilerEntry {
+
+    /**
+     * 子节点
+     */
     private final List<ProfilerEntry> sub = new ArrayList<>(4);
     private final String message;
     private final ProfilerEntry parent;
     private final ProfilerEntry first;
+    /**
+     * 开始结束时间
+     */
     private final long startTime;
-    private final AtomicInteger requestCount;
     private long endTime;
+    private final AtomicInteger requestCount;
 
     public ProfilerEntry(String message) {
         this.message = message;

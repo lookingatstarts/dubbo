@@ -36,9 +36,11 @@ import static org.apache.dubbo.common.constants.CommonConstants.$INVOKE_ASYNC;
 import static org.apache.dubbo.common.constants.LoggerCodeConstants.COMMON_REFLECTIVE_OPERATION_FAILED;
 import static org.apache.dubbo.common.utils.MethodUtils.toShortString;
 
+/**
+ * 方法描述器
+ */
 public class ReflectionMethodDescriptor implements MethodDescriptor {
-    private static final ErrorTypeAwareLogger logger =
-            LoggerFactory.getErrorTypeAwareLogger(ReflectionMethodDescriptor.class);
+    private static final ErrorTypeAwareLogger logger = LoggerFactory.getErrorTypeAwareLogger(ReflectionMethodDescriptor.class);
 
     private final ConcurrentMap<String, Object> attributeMap = new ConcurrentHashMap<>();
     public final String methodName;
@@ -79,6 +81,9 @@ public class ReflectionMethodDescriptor implements MethodDescriptor {
         this.rpcType = determineRpcType();
     }
 
+    /**
+     * 确定RpcType
+     */
     private RpcType determineRpcType() {
         if (generic) {
             return RpcType.UNARY;
@@ -89,8 +94,7 @@ public class ReflectionMethodDescriptor implements MethodDescriptor {
         Type[] genericParameterTypes = method.getGenericParameterTypes();
         if (parameterClasses.length == 1 && isStreamType(parameterClasses[0]) && isStreamType(returnClass)) {
             this.actualRequestTypes = new Class<?>[] {
-                obtainActualTypeInStreamObserver(
-                        ((ParameterizedType) method.getGenericReturnType()).getActualTypeArguments()[0])
+                obtainActualTypeInStreamObserver(((ParameterizedType) method.getGenericReturnType()).getActualTypeArguments()[0])
             };
             actualResponseType = obtainActualTypeInStreamObserver(
                     ((ParameterizedType) genericParameterTypes[0]).getActualTypeArguments()[0]);

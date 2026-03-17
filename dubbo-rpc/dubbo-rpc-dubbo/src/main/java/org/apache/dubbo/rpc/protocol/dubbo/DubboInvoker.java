@@ -86,6 +86,9 @@ public class DubboInvoker<T> extends AbstractInvoker<T> {
         this.serverShutdownTimeout = ConfigurationUtils.getServerShutdownTimeout(getUrl().getScopeModel());
     }
 
+    /**
+     * 发起rpc request
+     */
     @Override
     protected Result doInvoke(final Invocation invocation) throws Throwable {
         RpcInvocation inv = (RpcInvocation) invocation;
@@ -131,10 +134,12 @@ public class DubboInvoker<T> extends AbstractInvoker<T> {
                 currentClient.send(request, isSent);
                 return AsyncRpcResult.newDefaultAsyncResult(invocation);
             } else {
+                // 双向通信
                 request.setTwoWay(true);
-                ExecutorService executor = getCallbackExecutor(getUrl(), inv);
-                CompletableFuture<AppResponse> appResponseFuture =
-                        currentClient.request(request, timeout, executor).thenApply(AppResponse.class::cast);
+                ExecutorService executor = getCallbackExecutor(getUrl(), inv); // 业务线程池
+                CompletableFuture<AppResponse> appResponseFuture = currentClient
+                                .request(request, timeout, executor)
+                                .thenApply(AppResponse.class::cast);
                 // save for 2.6.x compatibility, for example, TraceFilter in Zipkin uses com.alibaba.xxx.FutureAdapter
                 if (setFutureWhenSync || ((RpcInvocation) invocation).getInvokeMode() != InvokeMode.SYNC) {
                     FutureContext.getContext().setCompatibleFuture(appResponseFuture);

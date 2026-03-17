@@ -76,6 +76,7 @@ public class NacosConfigServiceWrapper {
         if (data == null) {
             return null;
         }
+        // nacos不支持$，/ 用__  -替代
         return data.replace(INNERCLASS_SYMBOL, INNERCLASS_COMPATIBLE_SYMBOL).replace(SLASH_CHAR, HYPHEN_CHAR);
     }
 }

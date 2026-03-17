@@ -32,7 +32,9 @@ import java.util.concurrent.ConcurrentMap;
 public class SimpleDataStore implements DataStore {
     private static final ErrorTypeAwareLogger logger = LoggerFactory.getErrorTypeAwareLogger(SimpleDataStore.class);
 
-    // <component name or id, <data-name, data-value>>
+    /**
+     * <component name or id, <data-name, data-value>>
+     */
     private final ConcurrentMap<String, ConcurrentMap<String, Object>> data = new ConcurrentHashMap<>();
     private final ConcurrentHashSet<DataStoreUpdateListener> listeners = new ConcurrentHashSet<>();
 
@@ -42,7 +44,6 @@ public class SimpleDataStore implements DataStore {
         if (value == null) {
             return new HashMap<>();
         }
-
         return new HashMap<>(value);
     }
 
@@ -76,6 +77,9 @@ public class SimpleDataStore implements DataStore {
         listeners.add(dataStoreUpdateListener);
     }
 
+    /**
+     * 观察者设计模式
+     */
     private void notifyListeners(String componentName, String key, Object value) {
         for (DataStoreUpdateListener listener : listeners) {
             try {

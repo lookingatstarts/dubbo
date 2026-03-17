@@ -65,7 +65,6 @@ public final class ServiceDefinitionBuilder {
         sd.setCodeSource(ClassUtils.getCodeSource(interfaceClass));
         Annotation[] classAnnotations = interfaceClass.getAnnotations();
         sd.setAnnotations(annotationToStringList(classAnnotations));
-
         TypeDefinitionBuilder builder = new TypeDefinitionBuilder();
         List<Method> methods = ClassUtils.getPublicNonStaticMethods(interfaceClass);
         for (Method method : methods) {

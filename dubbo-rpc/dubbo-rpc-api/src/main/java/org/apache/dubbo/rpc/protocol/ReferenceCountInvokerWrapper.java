@@ -32,10 +32,9 @@ import java.util.concurrent.locks.ReadWriteLock;
 import java.util.concurrent.locks.ReentrantReadWriteLock;
 
 public class ReferenceCountInvokerWrapper<T> implements Invoker<T> {
-    private final ErrorTypeAwareLogger logger =
-            LoggerFactory.getErrorTypeAwareLogger(ReferenceCountInvokerWrapper.class);
+    private final ErrorTypeAwareLogger logger = LoggerFactory
+            .getErrorTypeAwareLogger(ReferenceCountInvokerWrapper.class);
     private final Invoker<T> invoker;
-
     private final ReadWriteLock lock = new ReentrantReadWriteLock();
     private final AtomicBoolean destroyed = new AtomicBoolean(false);
 

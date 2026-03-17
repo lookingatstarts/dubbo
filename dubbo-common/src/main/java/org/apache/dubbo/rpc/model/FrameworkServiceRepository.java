@@ -37,27 +37,30 @@ import static org.apache.dubbo.common.BaseServiceMetadata.versionFromServiceKey;
 public class FrameworkServiceRepository {
 
     private final FrameworkModel frameworkModel;
-
-    // useful to find a provider model quickly with group/serviceInterfaceName:version
+    /**
+     * useful to find a provider model quickly with group/serviceInterfaceName:version
+     * 通过group/serviceInterfaceName:version快速找到提供者model
+     */
     private final ConcurrentMap<String, ProviderModel> providers = new ConcurrentHashMap<>();
-
-    // useful to find a provider model quickly with serviceInterfaceName:version
+    /**
+     * 通过serviceInterfaceName:version快速找到提供者model
+     * useful to find a provider model quickly with serviceInterfaceName:version
+     */
     private final ConcurrentMap<String, List<ProviderModel>> providersWithoutGroup = new ConcurrentHashMap<>();
 
     public FrameworkServiceRepository(FrameworkModel frameworkModel) {
         this.frameworkModel = frameworkModel;
     }
 
+    /**
+     * 注册ProviderModel
+     */
     public void registerProvider(ProviderModel providerModel) {
         String key = providerModel.getServiceKey();
-        ProviderModel previous = providers.putIfAbsent(key, providerModel);
-        if (previous != null && previous != providerModel) {
-            // TODO callback service multi instances
-            // throw new IllegalStateException("Register duplicate provider for key: " + key);
-        }
+        providers.putIfAbsent(key, providerModel);
         String keyWithoutGroup = keyWithoutGroup(key);
-        ConcurrentHashMapUtils.computeIfAbsent(
-                        providersWithoutGroup, keyWithoutGroup, (k) -> new CopyOnWriteArrayList<>())
+        ConcurrentHashMapUtils
+                .computeIfAbsent(providersWithoutGroup, keyWithoutGroup, (k) -> new CopyOnWriteArrayList<>())
                 .add(providerModel);
     }
 
@@ -90,8 +93,7 @@ public class FrameworkServiceRepository {
 
     public List<ConsumerModel> allConsumerModels() {
         List<ConsumerModel> consumerModels = new LinkedList<>();
-        frameworkModel
-                .getApplicationModels()
+        frameworkModel.getApplicationModels()
                 .forEach(applicationModel -> consumerModels.addAll(
                         applicationModel.getApplicationServiceRepository().allConsumerModels()));
         return Collections.unmodifiableList(consumerModels);

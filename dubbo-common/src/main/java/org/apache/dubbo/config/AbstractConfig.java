@@ -80,45 +80,43 @@ import static org.apache.dubbo.config.Constants.PARAMETERS;
 @SuppressWarnings({"unchecked", "rawtypes"})
 public abstract class AbstractConfig implements Serializable {
 
-    private static final long serialVersionUID = 4267533505537413570L;
-
     protected static final ErrorTypeAwareLogger logger = LoggerFactory.getErrorTypeAwareLogger(AbstractConfig.class);
+    private static final long serialVersionUID = 4267533505537413570L;
 
     /**
      * tag name cache, speed up get tag name frequently
+     * eg：
+     * ApplicationConfig -> application
+     * ServiceConfig -> service
      */
     private static final ConcurrentMap<Class, String> tagNameCache = new ConcurrentHashMap<>();
-
     /**
      * attributed getter method cache for equals(), hashCode() and toString()
      */
     private static final ConcurrentMap<Class, List<Method>> attributedMethodCache = new ConcurrentHashMap<>();
-
     /**
      * The suffix container
      */
     private static final String[] SUFFIXES = new String[] {"Config", "Bean", "ConfigBase"};
-
     /**
      * Identifier for this configuration.
      */
     private String id;
-
     /**
      * Indicates whether the configuration has been refreshed (true if refreshed).
+     * 是否刷新过配置
      */
     protected final AtomicBoolean refreshed = new AtomicBoolean(false);
-
     /**
      * Specifies if this configuration should be refreshed (true for refreshing).
+     * 是否需要刷新配置
      */
     protected transient volatile boolean needRefresh = true;
-
     /**
      * Indicates if this is the default configuration (true for default).
+     * 是否为默认配置，null代表默认
      */
     protected Boolean isDefault;
-
     /**
      * The scope model of this config instance.
      * <p>
@@ -135,19 +133,27 @@ public abstract class AbstractConfig implements Serializable {
         this.setScopeModel(scopeModel);
     }
 
+    /**
+     * 根据配置类型获取tag
+     */
     public static String getTagName(Class<?> cls) {
         return ConcurrentHashMapUtils.computeIfAbsent(tagNameCache, cls, (key) -> {
             String tag = cls.getSimpleName();
+            // Config Bean ConfigBase结尾，去除掉结尾
             for (String suffix : SUFFIXES) {
                 if (tag.endsWith(suffix)) {
                     tag = tag.substring(0, tag.length() - suffix.length());
                     break;
                 }
             }
+            // 从驼峰转下划线
             return StringUtils.camelToSplitName(tag, "-");
         });
     }
 
+    /**
+     * Plural: 复数
+     */
     public static String getPluralTagName(Class<?> cls) {
         String tagName = getTagName(cls);
         if (tagName.endsWith("y")) {
@@ -327,6 +333,9 @@ public abstract class AbstractConfig implements Serializable {
                 && method.getReturnType() == Map.class);
     }
 
+    /**
+     * 参数必须为简单类型或者其数组
+     */
     private static boolean isPropertySetter(Method method) {
         String name = method.getName();
         if (name.startsWith("set")
@@ -373,6 +382,10 @@ public abstract class AbstractConfig implements Serializable {
         }
     }
 
+    /**
+     * 内嵌的setter方法
+     * Nested注解修饰的字段
+     */
     private static boolean isNestedSetter(Object obj, Method method) {
         boolean isSetter = method.getName().startsWith("set")
                 && !"set".equals(method.getName())
@@ -380,7 +393,6 @@ public abstract class AbstractConfig implements Serializable {
                 && method.getParameterCount() == 1
                 && method.getParameterTypes()[0] != null
                 && (!method.getParameterTypes()[0].isPrimitive() && !isSimpleType(method.getParameterTypes()[0]));
-
         if (!isSetter) {
             return false;
         } else {
@@ -416,6 +428,9 @@ public abstract class AbstractConfig implements Serializable {
         return result;
     }
 
+    /**
+     * todo
+     */
     @Transient
     public ApplicationModel getApplicationModel() {
         if (scopeModel == null) {
@@ -443,6 +458,9 @@ public abstract class AbstractConfig implements Serializable {
         return ApplicationModel.defaultModel();
     }
 
+    /**
+     * 设置scopeModel
+     */
     public final void setScopeModel(ScopeModel scopeModel) {
         if (scopeModel != null && this.scopeModel != scopeModel) {
             checkScopeModel(scopeModel);
@@ -453,10 +471,12 @@ public abstract class AbstractConfig implements Serializable {
         }
     }
 
+    /**
+     * 只接收ApplicationScope
+     */
     protected void checkScopeModel(ScopeModel scopeModel) {
         if (!(scopeModel instanceof ApplicationModel)) {
-            throw new IllegalArgumentException(
-                    "Invalid scope model, expect to be a ApplicationModel but got: " + scopeModel);
+            throw new IllegalArgumentException("Invalid scope model, expect to be a ApplicationModel but got: " + scopeModel);
         }
     }
 
@@ -480,10 +500,7 @@ public abstract class AbstractConfig implements Serializable {
      * @param newScopeModel
      */
     protected void postProcessAfterScopeModelChanged(ScopeModel oldScopeModel, ScopeModel newScopeModel) {
-        // remove this config from old ConfigManager
-        //        if (oldScopeModel != null && oldScopeModel instanceof ApplicationModel) {
-        //           ((ApplicationModel)oldScopeModel).getApplicationConfigManager().removeConfig(this);
-        //        }
+
     }
 
     protected <T> ExtensionLoader<T> getExtensionLoader(Class<T> type) {
@@ -598,26 +615,29 @@ public abstract class AbstractConfig implements Serializable {
         return false;
     }
 
+    /**
+     * 获取前缀
+     * 1、设置了ID，添加dubbo.{tag}复数.{id}
+     * 2、设置了name,添加dubbo.{tag}复数.{name}
+     * 3、dubbo.{tag}
+     */
     @Parameter(excluded = true, attribute = false)
     @Transient
     public List<String> getPrefixes() {
         List<String> prefixes = new ArrayList<>();
+        // 设置了ID，添加dubbo.{tag-name}s.{id}
         if (StringUtils.hasText(this.getId())) {
-            // dubbo.{tag-name}s.{id}
             prefixes.add(CommonConstants.DUBBO + "." + getPluralTagName(this.getClass()) + "." + this.getId());
         }
-
-        // check name
+        // 设置了名字，添加dubbo.{tag-name}s.{name}
         String name = ReflectUtils.getProperty(this, "getName");
         if (StringUtils.hasText(name)) {
-            // dubbo.{tag-name}s.{name}
             String prefix = CommonConstants.DUBBO + "." + getPluralTagName(this.getClass()) + "." + name;
             if (!prefixes.contains(prefix)) {
                 prefixes.add(prefix);
             }
         }
-
-        // dubbo.{tag-name}
+        // 添加dubbo.{tag-name}
         prefixes.add(getTypePrefix(this.getClass()));
         return prefixes;
     }
@@ -631,12 +651,14 @@ public abstract class AbstractConfig implements Serializable {
         return getApplicationModel().getApplicationConfigManager().getConfigMode();
     }
 
+    /**
+     * 覆盖配置
+     */
     public void overrideWithConfig(AbstractConfig newOne, boolean overrideAll) {
         if (!Objects.equals(this.getClass(), newOne.getClass())) {
             // ignore if two config is not the same class
             return;
         }
-
         List<Method> methods =
                 MethodUtils.getMethods(this.getClass(), method -> method.getDeclaringClass() != Object.class);
         for (Method method : methods) {
@@ -714,11 +736,13 @@ public abstract class AbstractConfig implements Serializable {
 
     /**
      * Dubbo config property override
+     * 刷新配置
      */
     public void refresh() {
         if (needRefresh) {
             try {
                 // check and init before do refresh
+                // 刷新配置前
                 preProcessRefresh();
                 refreshWithPrefixes(getPrefixes(), getConfigMode());
             } catch (Exception e) {
@@ -730,16 +754,18 @@ public abstract class AbstractConfig implements Serializable {
                         e);
                 throw new IllegalStateException("Failed to override field value of config bean: " + this, e);
             }
-
             postProcessRefresh();
         }
         refreshed.set(true);
     }
 
+    /**
+     * 使用前缀刷新配置
+     */
     protected void refreshWithPrefixes(List<String> prefixes, ConfigMode configMode) {
+        // 获取Environment
         Environment environment = getScopeModel().modelEnvironment();
         List<Map<String, String>> configurationMaps = environment.getConfigurationMaps();
-
         // Search props starts with PREFIX in order
         String preferredPrefix = null;
         for (String prefix : prefixes) {
@@ -752,10 +778,10 @@ public abstract class AbstractConfig implements Serializable {
             preferredPrefix = prefixes.get(0);
         }
         // Extract sub props (which key was starts with preferredPrefix)
+        // 找出带前缀的子配置
         Collection<Map<String, String>> instanceConfigMaps = environment.getConfigurationMaps(this, preferredPrefix);
         Map<String, String> subProperties = ConfigurationUtils.getSubProperties(instanceConfigMaps, preferredPrefix);
         InmemoryConfiguration subPropsConfiguration = new InmemoryConfiguration(subProperties);
-
         if (logger.isDebugEnabled()) {
             String idOrName = "";
             if (StringUtils.hasText(this.getId())) {
@@ -770,13 +796,14 @@ public abstract class AbstractConfig implements Serializable {
                     + preferredPrefix + "], extracted props: "
                     + subProperties);
         }
-
         assignProperties(this, environment, subProperties, subPropsConfiguration, configMode);
-
         // process extra refresh of subclass, e.g. refresh method configs
         processExtraRefresh(preferredPrefix, subPropsConfiguration);
     }
 
+    /**
+     * 给配置对象赋值
+     */
     private void assignProperties(
             Object obj,
             Environment environment,
@@ -784,43 +811,40 @@ public abstract class AbstractConfig implements Serializable {
             InmemoryConfiguration configuration,
             ConfigMode configMode) {
         // if old one (this) contains non-null value, do not override
-        boolean overrideIfAbsent = configMode == ConfigMode.OVERRIDE_IF_ABSENT;
-
+        // 如果存在配置不覆盖
+        boolean overrideIfAbsent = (configMode == ConfigMode.OVERRIDE_IF_ABSENT);
         // even if old one (this) contains non-null value, do override
-        boolean overrideAll = configMode == ConfigMode.OVERRIDE_ALL;
-
+        // 如果存在配置也覆盖
+        boolean overrideAll =(configMode == ConfigMode.OVERRIDE_ALL);
         FrameworkModel frameworkModel = ScopeModelUtil.getFrameworkModel(getScopeModel());
-
         // loop methods, get override value and set the new value back to method
-        List<Method> methods =
-                MethodUtils.getMethods(obj.getClass(), method -> method.getDeclaringClass() != Object.class);
+        // 获取配置类的所有方法
+        List<Method> methods = MethodUtils.getMethods(obj.getClass(), method -> method.getDeclaringClass() != Object.class);
         for (Method method : methods) {
-            // filter non attribute
+            // 过滤出参数
             Parameter parameter = method.getAnnotation(Parameter.class);
             if (parameter != null && !parameter.attribute()) {
                 continue;
             }
-
-            if (isPropertySetter(method)) {
+            if (isPropertySetter(method)) { // setter方法
+                // 属性名
                 String propertyName = extractPropertyName(method.getName());
-
                 // if config mode is OVERRIDE_IF_ABSENT and property has set, skip
                 if (overrideIfAbsent && isPropertySet(methods, propertyName)) {
                     continue;
                 }
-
                 // convert camelCase/snake_case to kebab-case
                 String kebabPropertyName = StringUtils.convertToSplitName(propertyName, "-");
-
                 try {
+                    // 获取属性值
                     String value = StringUtils.trim(configuration.getString(kebabPropertyName));
-
                     Class<?> paramType = method.getParameterTypes()[0];
+                    // 数组类型
                     if (paramType.isArray()) {
                         if (isIgnoredAttribute(obj.getClass(), propertyName)) {
                             continue;
                         }
-
+                        // 数组元素类型
                         Class<?> itemType = paramType.getComponentType();
                         List<Object> items = new ArrayList<>();
                         if (StringUtils.hasText(value)) {
@@ -831,6 +855,7 @@ public abstract class AbstractConfig implements Serializable {
                                 }
                             }
                         } else {
+                            // 获取数组元素的只
                             for (int i = 0; ; i++) {
                                 value = StringUtils.trim(configuration.getString(kebabPropertyName + '[' + i + ']'));
                                 if (value == null) {
@@ -854,7 +879,6 @@ public abstract class AbstractConfig implements Serializable {
                         }
                         continue;
                     }
-
                     // isTypeMatch() is called to avoid duplicate and incorrect update, for example, we have two
                     // 'setGeneric' methods in ReferenceConfig.
                     if (StringUtils.hasText(value)
@@ -873,9 +897,8 @@ public abstract class AbstractConfig implements Serializable {
                             + obj.getClass().getSimpleName()
                             + ", please make sure every property has getter/setter method provided.");
                 }
-            } else if (isParametersSetter(method)) {
+            } else if (isParametersSetter(method)) { // setParameters方法
                 String propertyName = extractPropertyName(method.getName());
-
                 String value = StringUtils.trim(configuration.getString(propertyName));
                 Map<String, String> parameterMap;
                 if (StringUtils.hasText(value)) {
@@ -888,7 +911,6 @@ public abstract class AbstractConfig implements Serializable {
                 if (CollectionUtils.isEmptyMap(newMap)) {
                     continue;
                 }
-
                 // get old map from original obj
                 Map<String, String> oldMap = null;
                 try {
@@ -899,15 +921,12 @@ public abstract class AbstractConfig implements Serializable {
                         oldMap = (Map) oldOne;
                     }
                 } catch (Exception ignore) {
-
                 }
-
                 // if old map is null, directly set params
                 if (oldMap == null) {
                     invokeSetParameters(newMap, obj);
                     continue;
                 }
-
                 // if mode is OVERRIDE_IF_ABSENT, put all old map entries to new map, will override the same key
                 // if mode is OVERRIDE_ALL, put all keyed entries not in new map from old map to new map (ignore the
                 // same key appeared in old map)
@@ -917,9 +936,8 @@ public abstract class AbstractConfig implements Serializable {
                 } else if (overrideAll) {
                     oldMap.forEach(newMap::putIfAbsent);
                 }
-
                 invokeSetParameters(newMap, obj);
-            } else if (isNestedSetter(obj, method)) {
+            } else if (isNestedSetter(obj, method)) { // 内嵌的属性，对象内容
                 try {
                     Class<?> clazz = method.getParameterTypes()[0];
                     Object inner = clazz.getDeclaredConstructor().newInstance();
@@ -929,15 +947,15 @@ public abstract class AbstractConfig implements Serializable {
                     assignProperties(inner, environment, subProperties, subPropsConfiguration, configMode);
                     method.invoke(obj, inner);
                 } catch (ReflectiveOperationException e) {
-                    throw new IllegalStateException(
-                            "Cannot assign nested class when refreshing config: "
-                                    + obj.getClass().getName(),
-                            e);
+                    throw new IllegalStateException("Cannot assign nested class when refreshing config: " + obj.getClass().getName(), e);
                 }
             }
         }
     }
 
+    /**
+     * 判断属性是否有值
+     */
     private boolean isPropertySet(List<Method> methods, String propertyName) {
         try {
             String getterName = calculatePropertyToGetter(propertyName);
@@ -950,7 +968,6 @@ public abstract class AbstractConfig implements Serializable {
                 return true;
             }
         } catch (Exception ignore) {
-
         }
         return false;
     }
@@ -985,18 +1002,13 @@ public abstract class AbstractConfig implements Serializable {
         } catch (NoSuchMethodException e) {
             try {
                 getter = clazz.getMethod("is" + capitalizePropertyName);
-            } catch (NoSuchMethodException ex) {
-                // ignore
+            } catch (NoSuchMethodException ignore) {
             }
         }
-
         if (getter == null) {
-            // no getter method
             return true;
         }
-
         Parameter parameter = getter.getAnnotation(Parameter.class);
-        // not an attribute
         return parameter != null && !parameter.attribute();
     }
 
@@ -1015,8 +1027,10 @@ public abstract class AbstractConfig implements Serializable {
 
     /**
      * Check and set default value for some fields.
+     * 设置默认值
      * <p>
      * This method will be called at the end of {@link #refresh()}, as a post-initializer.
+     * 刷新配置时调用，后置初始化器
      * </p>
      * <p>NOTE: </p>
      * <p>
@@ -1102,7 +1116,6 @@ public abstract class AbstractConfig implements Serializable {
         if (obj == this) {
             return true;
         }
-
         for (Method method : getAttributedMethods()) {
             // ignore compare 'id' value
             if ("getId".equals(method.getName())) {

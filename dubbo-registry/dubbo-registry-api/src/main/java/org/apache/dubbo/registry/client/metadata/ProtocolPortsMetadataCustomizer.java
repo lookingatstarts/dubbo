@@ -49,7 +49,6 @@ public class ProtocolPortsMetadataCustomizer implements ServiceInstanceCustomize
         if (metadataInfo == null || CollectionUtils.isEmptyMap(metadataInfo.getExportedServiceURLs())) {
             return;
         }
-
         Map<String, Integer> protocols = new HashMap<>();
         Set<URL> urls = metadataInfo.collectExportedURLSet();
         urls.forEach(url -> {

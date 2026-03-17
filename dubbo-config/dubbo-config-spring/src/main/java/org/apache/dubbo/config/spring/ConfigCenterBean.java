@@ -44,7 +44,9 @@ public class ConfigCenterBean extends ConfigCenterConfig
         implements ApplicationContextAware, DisposableBean, EnvironmentAware {
 
     private transient ApplicationContext applicationContext;
-
+    /**
+     * 是否为spring环境
+     */
     private Boolean includeSpringEnv = false;
 
     public ConfigCenterBean() {}
@@ -69,8 +71,7 @@ public class ConfigCenterBean extends ConfigCenterConfig
             // Get PropertySource mapped to 'application.dubbo.properties' in Spring Environment.
             setAppExternalConfig(getConfigurations(
                     StringUtils.isNotEmpty(getAppConfigFile())
-                            ? getAppConfigFile()
-                            : ("application." + getConfigFile()),
+                            ? getAppConfigFile() : ("application." + getConfigFile()),
                     environment));
         }
     }
@@ -84,7 +85,6 @@ public class ConfigCenterBean extends ConfigCenterConfig
             } else if (rawProperties instanceof String) {
                 externalProperties.putAll(ConfigurationUtils.parseProperties((String) rawProperties));
             }
-
             if (environment instanceof ConfigurableEnvironment && externalProperties.isEmpty()) {
                 ConfigurableEnvironment configurableEnvironment = (ConfigurableEnvironment) environment;
                 PropertySource propertySource =

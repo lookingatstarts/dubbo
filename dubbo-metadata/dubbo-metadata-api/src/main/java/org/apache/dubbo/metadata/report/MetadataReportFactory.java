@@ -24,12 +24,17 @@ import static org.apache.dubbo.common.constants.CommonConstants.PROTOCOL_KEY;
 import static org.apache.dubbo.metadata.report.MetadataReportFactory.DEFAULT;
 
 /**
+ * MetadataReport工厂类
+ * 工厂方法设计模式
  */
 @SPI(DEFAULT)
 public interface MetadataReportFactory {
 
     String DEFAULT = "redis";
 
+    /**
+     * 自适应方法
+     */
     @Adaptive({PROTOCOL_KEY})
     MetadataReport getMetadataReport(URL url);
 

@@ -41,9 +41,11 @@ import static org.apache.dubbo.metadata.report.support.Constants.METADATA_REPORT
 
 /**
  * Repository of MetadataReport instances that can talk to remote metadata server.
+ * MetadataReport仓库实例可以和远程服务器交流
  *
  * MetadataReport instances are initiated during the beginning of deployer.start() and used by components that
- * need to interact with metadata server.
+ * need to interact(交流) with metadata server.
+ * deployer.start方法开始执行时会创建MetadataReport实例
  *
  * If multiple metadata reports and registries need to be declared, it is recommended to group each two metadata report and registry together by giving them the same id:
  * <dubbo:registry id=demo1 address="registry://"/>
@@ -51,28 +53,36 @@ import static org.apache.dubbo.metadata.report.support.Constants.METADATA_REPORT
  *
  * <dubbo:registry id=demo2 address="registry://"/>
  * <dubbo:metadata id=demo2 address="metadata://"/>
+ *
+ * 元数据上报实例
  */
 public class MetadataReportInstance implements Disposable {
 
     private final AtomicBoolean initialized = new AtomicBoolean(false);
+    /**
+     * 元数据存储类型：local / remote
+     */
     private String metadataType;
-
-    // mapping of registry id to metadata report instance, registry instances will use this mapping to find related
-    // metadata reports
+    /**
+     * mapping of registry id to metadata report instance, registry instances will use this mapping to find related
+     * metadata reports
+     */
     private final Map<String, MetadataReport> metadataReports = new HashMap<>();
-    private final ApplicationModel applicationModel;
     private final NopMetadataReport nopMetadataReport;
+    private final ApplicationModel applicationModel;
 
     public MetadataReportInstance(ApplicationModel applicationModel) {
         this.applicationModel = applicationModel;
         this.nopMetadataReport = new NopMetadataReport();
     }
 
+    /**
+     * 初始化MetadataReportInstance
+     */
     public void init(List<MetadataReportConfig> metadataReportConfigs) {
         if (!initialized.compareAndSet(false, true)) {
             return;
         }
-
         this.metadataType = applicationModel
                 .getApplicationConfigManager()
                 .getApplicationOrElseThrow()
@@ -80,7 +90,6 @@ public class MetadataReportInstance implements Disposable {
         if (metadataType == null) {
             this.metadataType = DEFAULT_METADATA_STORAGE_TYPE;
         }
-
         MetadataReportFactory metadataReportFactory =
                 applicationModel.getExtensionLoader(MetadataReportFactory.class).getAdaptiveExtension();
         for (MetadataReportConfig metadataReportConfig : metadataReportConfigs) {
@@ -88,6 +97,9 @@ public class MetadataReportInstance implements Disposable {
         }
     }
 
+    /**
+     * 初始化
+     */
     private void init(MetadataReportConfig config, MetadataReportFactory metadataReportFactory) {
         URL url = config.toUrl();
         if (METADATA_REPORT_KEY.equals(url.getProtocol())) {
@@ -104,9 +116,7 @@ public class MetadataReportInstance implements Disposable {
         url = url.addParameterIfAbsent(
                 REGISTRY_LOCAL_FILE_CACHE_ENABLED,
                 String.valueOf(applicationModel.getCurrentConfig().getEnableFileCache()));
-        //        RegistryConfig registryConfig = applicationModel.getConfigManager().getRegistry(relatedRegistryId)
-        //                .orElseThrow(() -> new IllegalStateException("Registry id " + relatedRegistryId + " does not
-        // exist."));
+        // 创建实例
         MetadataReport metadataReport = metadataReportFactory.getMetadataReport(url);
         if (metadataReport != null) {
             metadataReports.put(getRelatedRegistryId(config, url), metadataReport);
@@ -132,9 +142,12 @@ public class MetadataReportInstance implements Disposable {
         return metadataReports;
     }
 
+    /**
+     * 获取MetadataReport
+     */
     public MetadataReport getMetadataReport(String registryKey) {
         MetadataReport metadataReport = metadataReports.get(registryKey);
-        if (metadataReport == null && metadataReports.size() > 0) {
+        if (metadataReport == null && !metadataReports.isEmpty()) {
             metadataReport = metadataReports.values().iterator().next();
         }
         return metadataReport;

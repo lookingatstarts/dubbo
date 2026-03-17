@@ -19,6 +19,10 @@ package org.apache.dubbo.common.compact;
 import java.lang.annotation.Annotation;
 import java.lang.reflect.Method;
 
+/**
+ * 兼容
+ * @see org.alibaba.dubbo.common.extension.Activate
+ */
 public class Dubbo2ActivateUtils {
     private static final Class<? extends Annotation> ACTIVATE_CLASS;
     private static final Method GROUP_METHOD;

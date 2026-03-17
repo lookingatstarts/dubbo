@@ -17,6 +17,8 @@
 package org.apache.dubbo.common.extension;
 
 /**
+ * 加载dubbo内部使用的spi接口
+ *
  * Dubbo internal {@link LoadingStrategy}
  *
  * @since 2.7.7

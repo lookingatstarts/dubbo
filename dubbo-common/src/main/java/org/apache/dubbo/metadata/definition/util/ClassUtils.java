@@ -43,7 +43,6 @@ public final class ClassUtils {
         if (protectionDomain == null || protectionDomain.getCodeSource() == null) {
             return null;
         }
-
         CodeSource codeSource = clazz.getProtectionDomain().getCodeSource();
         URL location = codeSource.getLocation();
         if (location == null) {
@@ -72,19 +71,18 @@ public final class ClassUtils {
             if (JaketConfigurationUtils.isExcludedType(target)) {
                 break;
             }
-
             Field[] fields = target.getDeclaredFields();
             for (Field field : fields) {
                 int modifiers = field.getModifiers();
+                // 排除static transient修饰的字段
                 if (Modifier.isStatic(modifiers) || Modifier.isTransient(modifiers)) {
                     continue;
                 }
-
                 result.add(field);
             }
+            // 递归查找父类 父接口
             target = target.getSuperclass();
         }
-
         return result;
     }
 

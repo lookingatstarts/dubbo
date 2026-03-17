@@ -46,36 +46,40 @@ import static org.apache.dubbo.registry.Constants.REGISTRY_RETRY_PERIOD_KEY;
 /**
  * A template implementation of registry service that provides auto-retry ability.
  * (SPI, Prototype, ThreadSafe)
+ * 模版方法设计模式
  */
 public abstract class FailbackRegistry extends AbstractRegistry {
 
-    /*  retry task map */
-
+    /**
+     * 缓存 失败的任务
+     * 通过时间轮进行重试
+     */
     private final ConcurrentMap<URL, FailedRegisteredTask> failedRegistered = new ConcurrentHashMap<>();
-
     private final ConcurrentMap<URL, FailedUnregisteredTask> failedUnregistered = new ConcurrentHashMap<>();
 
     private final ConcurrentMap<Holder, FailedSubscribedTask> failedSubscribed = new ConcurrentHashMap<>();
-
     private final ConcurrentMap<Holder, FailedUnsubscribedTask> failedUnsubscribed = new ConcurrentHashMap<>();
 
     /**
      * The time in milliseconds the retryExecutor will wait
+     * 重试间隔，默认5s
      */
     private final int retryPeriod;
-
-    // Timer for failure retry, regular check if there is a request for failure, and if there is, an unlimited retry
+    /**
+     * 时间轮
+     */
     private final HashedWheelTimer retryTimer;
 
     public FailbackRegistry(URL url) {
         super(url);
         this.retryPeriod = url.getParameter(REGISTRY_RETRY_PERIOD_KEY, DEFAULT_REGISTRY_RETRY_PERIOD);
-
-        // since the retry task will not be very much. 128 ticks is enough.
-        retryTimer = new HashedWheelTimer(
+        this.retryTimer = new HashedWheelTimer(
                 new NamedThreadFactory("DubboRegistryRetryTimer", true), retryPeriod, TimeUnit.MILLISECONDS, 128);
     }
 
+    /**
+     * 移除失败的url
+     */
     public void removeFailedRegisteredTask(URL url) {
         failedRegistered.remove(url);
     }
@@ -94,6 +98,9 @@ public abstract class FailbackRegistry extends AbstractRegistry {
         failedUnsubscribed.remove(h);
     }
 
+    /**
+     * 添加失败的url
+     */
     private void addFailedRegistered(URL url) {
         FailedRegisteredTask oldOne = failedRegistered.get(url);
         if (oldOne != null) {
@@ -102,7 +109,7 @@ public abstract class FailbackRegistry extends AbstractRegistry {
         FailedRegisteredTask newTask = new FailedRegisteredTask(url, this);
         oldOne = failedRegistered.putIfAbsent(url, newTask);
         if (oldOne == null) {
-            // never has a retry task. then start a new task for retry.
+            // 添加任务
             retryTimer.newTimeout(newTask, retryPeriod, TimeUnit.MILLISECONDS);
         }
     }
@@ -186,7 +193,6 @@ public abstract class FailbackRegistry extends AbstractRegistry {
         if (CollectionUtils.isEmpty(providerFirstParams)) {
             return consumer;
         }
-
         for (ProviderFirstParams paramsFilter : providerFirstParams) {
             consumer = consumer.removeParameters(paramsFilter.params());
         }
@@ -209,20 +215,24 @@ public abstract class FailbackRegistry extends AbstractRegistry {
         return failedUnsubscribed;
     }
 
+    /**
+     * 模版方法
+     */
     @Override
     public void register(URL url) {
         if (!shouldRegister(url)) {
             return;
         }
+        // 调用父类的注册方法
         super.register(url);
         removeFailedRegistered(url);
         removeFailedUnregistered(url);
         try {
             // Sending a registration request to the server side
+            // 进行注册
             doRegister(url);
         } catch (Exception e) {
             Throwable t = e;
-
             // If the startup detection is opened, the Exception is thrown directly.
             boolean check = getUrl().getParameter(Constants.CHECK_KEY, true)
                     && url.getParameter(Constants.CHECK_KEY, true)
@@ -244,15 +254,18 @@ public abstract class FailbackRegistry extends AbstractRegistry {
                         "Failed to register " + url + ", waiting for retry, cause: " + t.getMessage(),
                         t);
             }
-
             // Record a failed registration request to a failed list, retry regularly
+            // 进行重试
             addFailedRegistered(url);
         }
     }
 
+    /**
+     * 是否需要注册
+     */
     protected boolean shouldRegister(URL providerURL) {
         // extra protocol url must not be registered for interface based service discovery
-        if (providerURL.getParameter(IS_EXTRA, false)) {
+        if (providerURL.getParameter(IS_EXTRA, false)) { // todo
             return false;
         }
         if (!acceptable(providerURL)) {
@@ -296,7 +309,6 @@ public abstract class FailbackRegistry extends AbstractRegistry {
             doUnregister(url);
         } catch (Exception e) {
             Throwable t = e;
-
             // If the startup detection is opened, the Exception is thrown directly.
             boolean check = getUrl().getParameter(Constants.CHECK_KEY, true)
                     && url.getParameter(Constants.CHECK_KEY, true)
@@ -351,7 +363,6 @@ public abstract class FailbackRegistry extends AbstractRegistry {
             doSubscribe(url, listener);
         } catch (Exception e) {
             Throwable t = e;
-
             List<URL> urls = getCacheUrls(url);
             if (CollectionUtils.isNotEmpty(urls)) {
                 notify(url, listener, urls);
@@ -486,8 +497,9 @@ public abstract class FailbackRegistry extends AbstractRegistry {
         retryTimer.stop();
     }
 
-    // ==== Template method ====
-
+    /**
+     * 子类去实现
+     */
     public abstract void doRegister(URL url);
 
     public abstract void doUnregister(URL url);
@@ -496,10 +508,12 @@ public abstract class FailbackRegistry extends AbstractRegistry {
 
     public abstract void doUnsubscribe(URL url, NotifyListener listener);
 
+    /**
+     * url + notifyListener
+     */
     static class Holder {
 
         private final URL url;
-
         private final NotifyListener notifyListener;
 
         Holder(URL url, NotifyListener notifyListener) {

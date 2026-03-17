@@ -19,6 +19,9 @@ package org.apache.dubbo.rpc.model;
 import org.apache.dubbo.common.extension.ExtensionScope;
 import org.apache.dubbo.common.extension.SPI;
 
+/**
+ * 内置的服务探测器
+ */
 @SPI(scope = ExtensionScope.FRAMEWORK)
 public interface BuiltinServiceDetector {
 

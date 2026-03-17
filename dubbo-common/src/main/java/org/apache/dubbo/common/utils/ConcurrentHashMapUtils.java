@@ -37,7 +37,6 @@ public class ConcurrentHashMapUtils {
             if (null == v) {
                 // issue#11986 lock bug
                 // v = map.computeIfAbsent(key, func);
-
                 // this bug fix methods maybe cause `func.apply` multiple calls.
                 v = func.apply(key);
                 if (null == v) {

@@ -21,6 +21,9 @@ import org.apache.dubbo.rpc.Invoker;
 
 import java.util.concurrent.atomic.AtomicInteger;
 
+/**
+ * 引用计数
+ */
 public class ReferenceCountExporter<T> implements Exporter<T> {
     private final Exporter<T> exporter;
     private final String providerKey;

@@ -32,23 +32,21 @@ import java.util.concurrent.ScheduledExecutorService;
 
 import static org.apache.dubbo.common.constants.CommonConstants.EXECUTOR_MANAGEMENT_MODE_ISOLATION;
 
+/**
+ * 线程池仓库
+ */
 @SPI(value = "isolation", scope = ExtensionScope.APPLICATION)
 public interface ExecutorRepository {
 
     /**
      * Called by both Client and Server. TODO, consider separate these two parts.
      * When the Client or Server starts for the first time, generate a new threadpool according to the parameters specified.
-     *
-     * @param url
-     * @return
      */
     ExecutorService createExecutorIfAbsent(URL url);
 
     /**
-     * Be careful,The semantics of this method are getOrDefaultExecutor
-     *
-     * @param url
-     * @return
+     * Be careful,The semantics(语意) of this method are getOrDefaultExecutor
+     * 获取不到就返回默认的线程池
      */
     ExecutorService getExecutor(URL url);
 
@@ -56,9 +54,6 @@ public interface ExecutorRepository {
 
     /**
      * Modify some of the threadpool's properties according to the url, for example, coreSize, maxSize, ...
-     *
-     * @param url
-     * @param executor
      */
     void updateThreadpool(URL url, ExecutorService executor);
 
@@ -177,6 +172,9 @@ public interface ExecutorRepository {
 
     ExecutorSupport getExecutorSupport(URL url);
 
+    /**
+     * 获取ExecutorRepository
+     */
     static ExecutorRepository getInstance(ApplicationModel applicationModel) {
         ExtensionLoader<ExecutorRepository> extensionLoader =
                 applicationModel.getExtensionLoader(ExecutorRepository.class);
@@ -186,6 +184,9 @@ public interface ExecutorRepository {
                 : extensionLoader.getDefaultExtension();
     }
 
+    /**
+     * 从ApplicationConfig中获取executorManagementMode，默认为isolation
+     */
     static String getMode(ApplicationModel applicationModel) {
         Optional<ApplicationConfig> optional =
                 applicationModel.getApplicationConfigManager().getApplication();

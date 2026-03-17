@@ -21,12 +21,14 @@ import java.util.Map;
 
 /**
  * In-memory configuration
+ * 将配置保存在内存中
  */
 public class InmemoryConfiguration implements Configuration {
 
     private String name;
-
-    // stores the configuration key-value pairs
+    /**
+     * stores the configuration key-value pairs
+     */
     private Map<String, String> store = new LinkedHashMap<>();
 
     public InmemoryConfiguration() {}

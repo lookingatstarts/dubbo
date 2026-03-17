@@ -47,30 +47,59 @@ import java.util.stream.Collectors;
 import static org.apache.dubbo.common.constants.LoggerCodeConstants.CONFIG_FAILED_DESTROY_INVOKER;
 
 /**
+ * 内部分享的bean工厂
  * A bean factory for internal sharing.
  */
 public final class ScopeBeanFactory {
 
     private static final ErrorTypeAwareLogger LOGGER = LoggerFactory.getErrorTypeAwareLogger(ScopeBeanFactory.class);
-
+    /**
+     * 父工厂
+     */
     private final ScopeBeanFactory parent;
     private final ExtensionAccessor extensionAccessor;
     private final List<ExtensionPostProcessor> extensionPostProcessors;
+    /**
+     * Map<Class,bean名字后缀自增器>
+     */
     private final Map<Class<?>, AtomicInteger> beanNameIdCounterMap = CollectionUtils.newConcurrentHashMap();
+    /**
+     * 注册的bean，有三种注册方式
+     * 1、bean
+     * 2、class
+     * 3、beanFactory
+     */
     private final List<BeanInfo> registeredBeanInfos = new CopyOnWriteArrayList<>();
     private final List<BeanDefinition<?>> registeredBeanDefinitions = new CopyOnWriteArrayList<>();
+    /**
+     * 初始化策略
+     */
     private InstantiationStrategy instantiationStrategy;
+    /**
+     * 销毁标识
+     */
     private final AtomicBoolean destroyed = new AtomicBoolean();
+    /**
+     * 缓存注册类
+     */
     private final Set<Class<?>> registeredClasses = new ConcurrentHashSet<>();
+    /**
+     * 缓存创建的bean
+     * Map<Pair<Class,BeanName>,Option<Bean对象>>>
+     */
     private final Map<Pair<Class<?>, String>, Optional<Object>> beanCache = CollectionUtils.newConcurrentHashMap();
 
     public ScopeBeanFactory(ScopeBeanFactory parent, ExtensionAccessor extensionAccessor) {
         this.parent = parent;
         this.extensionAccessor = extensionAccessor;
-        extensionPostProcessors = extensionAccessor.getExtensionDirector().getExtensionPostProcessors();
+        extensionPostProcessors = extensionAccessor
+                .getExtensionDirector().getExtensionPostProcessors();
         initInstantiationStrategy();
     }
 
+    /**
+     * 实例化策略
+     */
     private void initInstantiationStrategy() {
         for (ExtensionPostProcessor extensionPostProcessor : extensionPostProcessors) {
             if (extensionPostProcessor instanceof ScopeModelAccessor) {
@@ -83,6 +112,9 @@ public final class ScopeBeanFactory {
         }
     }
 
+    /**
+     * 注册bean
+     */
     public <T> T registerBean(Class<T> clazz) throws ScopeBeanException {
         return getOrRegisterBean(null, clazz);
     }
@@ -91,6 +123,9 @@ public final class ScopeBeanFactory {
         return getOrRegisterBean(name, clazz);
     }
 
+    /**
+     * 注册bean的定义
+     */
     public <T> void registerBeanDefinition(Class<T> clazz) {
         registerBeanDefinition(null, clazz);
     }
@@ -99,12 +134,16 @@ public final class ScopeBeanFactory {
         registeredBeanDefinitions.add(new BeanDefinition<>(name, clazz));
     }
 
+    /**
+     * 注册bean工厂
+     */
     public <T> void registerBeanFactory(Supplier<T> factory) {
         registerBeanFactory(null, factory);
     }
 
     @SuppressWarnings("unchecked")
     public <T> void registerBeanFactory(String name, Supplier<T> factory) {
+        // 获取泛型类型
         Class<T> clazz = (Class<T>) TypeUtils.getSuperGenericType(factory.getClass(), 0);
         if (clazz == null) {
             throw new ScopeBeanException("unable to determine bean class from factory's superclass or interface");
@@ -112,40 +151,28 @@ public final class ScopeBeanFactory {
         registeredBeanDefinitions.add(new BeanDefinition<>(name, clazz, factory));
     }
 
-    private <T> T createAndRegisterBean(String name, Class<T> clazz) {
-        checkDestroyed();
-        T instance = getBean(name, clazz);
-        if (instance != null) {
-            throw new ScopeBeanException(
-                    "already exists bean with same name and type, name=" + name + ", type=" + clazz.getName());
-        }
-        try {
-            instance = instantiationStrategy.instantiate(clazz);
-        } catch (Throwable e) {
-            throw new ScopeBeanException("create bean instance failed, type=" + clazz.getName(), e);
-        }
-        registerBean(name, instance);
-        return instance;
-    }
-
     public void registerBean(Object bean) {
         registerBean(null, bean);
     }
 
+    /**
+     * 注册bean
+     */
     public void registerBean(String name, Object bean) {
         checkDestroyed();
-        // avoid duplicated register same bean
         if (containsBean(name, bean)) {
             return;
         }
-
         Class<?> beanClass = bean.getClass();
+        // 生成beanName
         if (name == null) {
             name = beanClass.getName() + "#" + getNextId(beanClass);
         }
+        // 初始化
         initializeBean(name, bean);
-
+        // 注册bean
         registeredBeanInfos.add(new BeanInfo(name, bean));
+        // 移除beanCache，因为beanCache的bean来自与registeredBeanInfos
         beanCache.entrySet().removeIf(e -> e.getKey().getLeft().isAssignableFrom(beanClass));
     }
 
@@ -153,6 +180,9 @@ public final class ScopeBeanFactory {
         return getOrRegisterBean(null, type);
     }
 
+    /**
+     * 注册bean信息
+     */
     @SuppressWarnings("SynchronizationOnLocalVariableOrMethodParameter")
     public <T> T getOrRegisterBean(String name, Class<T> type) {
         T bean = getBean(name, type);
@@ -190,80 +220,6 @@ public final class ScopeBeanFactory {
         return bean;
     }
 
-    private void initializeBean(String name, Object bean) {
-        checkDestroyed();
-        try {
-            if (bean instanceof ExtensionAccessorAware) {
-                ((ExtensionAccessorAware) bean).setExtensionAccessor(extensionAccessor);
-            }
-            for (ExtensionPostProcessor processor : extensionPostProcessors) {
-                processor.postProcessAfterInitialization(bean, name);
-            }
-            if (bean instanceof Initializable) {
-                ((Initializable) bean).initialize(extensionAccessor);
-            }
-        } catch (Exception e) {
-            throw new ScopeBeanException(
-                    "register bean failed! name=" + name + ", type="
-                            + bean.getClass().getName(),
-                    e);
-        }
-    }
-
-    @SuppressWarnings("SynchronizationOnLocalVariableOrMethodParameter")
-    private void initializeBeanDefinitions(Class<?> type) {
-        for (int i = 0, size = registeredBeanDefinitions.size(); i < size; i++) {
-            BeanDefinition<?> definition = registeredBeanDefinitions.get(i);
-            if (definition.initialized) {
-                continue;
-            }
-
-            Class<?> beanClass = definition.beanClass;
-            if (!type.isAssignableFrom(beanClass)) {
-                continue;
-            }
-            synchronized (type) {
-                if (definition.initialized) {
-                    continue;
-                }
-
-                Object bean;
-                Supplier<?> factory = definition.beanFactory;
-                if (factory == null) {
-                    try {
-                        bean = instantiationStrategy.instantiate(beanClass);
-                    } catch (Throwable e) {
-                        throw new ScopeBeanException("create bean instance failed, type=" + beanClass.getName(), e);
-                    }
-                } else {
-                    initializeBean(definition.name, factory);
-                    try {
-                        bean = factory.get();
-                    } catch (Exception e) {
-                        throw new ScopeBeanException("create bean instance failed, type=" + beanClass.getName(), e);
-                    }
-                }
-                registerBean(definition.name, bean);
-                definition.initialized = true;
-            }
-        }
-    }
-
-    private boolean containsBean(String name, Object bean) {
-        for (BeanInfo beanInfo : registeredBeanInfos) {
-            if (beanInfo.instance == bean && (name == null || name.equals(beanInfo.name))) {
-                return true;
-            }
-        }
-        return false;
-    }
-
-    private int getNextId(Class<?> beanClass) {
-        return beanNameIdCounterMap
-                .computeIfAbsent(beanClass, key -> new AtomicInteger())
-                .incrementAndGet();
-    }
-
     @SuppressWarnings("unchecked")
     public <T> List<T> getBeansOfType(Class<T> type) {
         initializeBeanDefinitions(type);
@@ -283,18 +239,126 @@ public final class ScopeBeanFactory {
 
     public <T> T getBean(String name, Class<T> type) {
         T bean = getBeanFromCache(name, type);
+        // 从父工厂查找
         if (bean == null && parent != null) {
             return parent.getBean(name, type);
         }
         return bean;
     }
 
+    /**
+     * 创建并注册bean
+     */
+    private <T> T createAndRegisterBean(String name, Class<T> clazz) {
+        checkDestroyed();
+        T instance = getBean(name, clazz);
+        if (instance != null) {
+            throw new ScopeBeanException("already exists bean with same name and type, name=" + name + ", type=" + clazz.getName());
+        }
+        try {
+            instance = instantiationStrategy.instantiate(clazz);
+        } catch (Throwable e) {
+            throw new ScopeBeanException("create bean instance failed, type=" + clazz.getName(), e);
+        }
+        registerBean(name, instance);
+        return instance;
+    }
+
+    /**
+     * 初始化bean
+     */
+    private void initializeBean(String name, Object bean) {
+        checkDestroyed();
+        try {
+            // ExtensionAccessor装配器
+            if (bean instanceof ExtensionAccessorAware) {
+                ((ExtensionAccessorAware) bean).setExtensionAccessor(extensionAccessor);
+            }
+            // 前置处理器
+            for (ExtensionPostProcessor processor : extensionPostProcessors) {
+                processor.postProcessAfterInitialization(bean, name);
+            }
+            // 初始化
+            if (bean instanceof Initializable) {
+                ((Initializable) bean).initialize(extensionAccessor);
+            }
+        } catch (Exception e) {
+            throw new ScopeBeanException("register bean failed! name=" + name + ", type=" + bean.getClass().getName(), e);
+        }
+    }
+
+    /**
+     * 通过RegisteredBeanDefinitions创建BeanInfo，放入RegisteredBeanInfos
+     */
+    @SuppressWarnings("SynchronizationOnLocalVariableOrMethodParameter")
+    private void initializeBeanDefinitions(Class<?> type) {
+        for (BeanDefinition<?> definition : registeredBeanDefinitions) {
+            if (definition.initialized) {
+                continue;
+            }
+            // beanClass是type的子类或相同类
+            Class<?> beanClass = definition.beanClass;
+            if (!type.isAssignableFrom(beanClass)) {
+                continue;
+            }
+            // 加锁：DCL
+            synchronized (type) {
+                if (definition.initialized) {
+                    continue;
+                }
+                Object bean;
+                Supplier<?> factory = definition.beanFactory;
+                if (factory == null) {// 通过反射实例化
+                    try {
+                        bean = instantiationStrategy.instantiate(beanClass);
+                    } catch (Throwable e) {
+                        throw new ScopeBeanException("create bean instance failed, type=" + beanClass.getName(), e);
+                    }
+                } else { // 通过工厂创建
+                    initializeBean(definition.name, factory);
+                    try {
+                        bean = factory.get();
+                    } catch (Exception e) {
+                        throw new ScopeBeanException("create bean instance failed, type=" + beanClass.getName(), e);
+                    }
+                }
+                registerBean(definition.name, bean);
+                definition.initialized = true;
+            }
+        }
+    }
+
+    /**
+     * bean是否存在
+     */
+    private boolean containsBean(String name, Object bean) {
+        for (BeanInfo beanInfo : registeredBeanInfos) {
+            if (beanInfo.instance == bean && (name == null || name.equals(beanInfo.name))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private int getNextId(Class<?> beanClass) {
+        return beanNameIdCounterMap
+                .computeIfAbsent(beanClass, key -> new AtomicInteger())
+                .incrementAndGet();
+    }
+
+    /**
+     * 获取获取bean时才会触发该方法
+     * registeredBeanInfos -> beanCache
+     */
     @SuppressWarnings("unchecked")
     private <T> T getBeanFromCache(String name, Class<T> type) {
         Pair<Class<?>, String> key = Pair.of(type, name);
+        // bean缓存
         Optional<Object> value = beanCache.get(key);
         if (value == null) {
+            // registeredBeanDefinitions -> registeredBeanInfos
             initializeBeanDefinitions(type);
+            // registerBeanInfos -> beanCache
             value = beanCache.computeIfAbsent(key, k -> {
                 try {
                     return Optional.ofNullable(getBeanInternal(name, type));
@@ -310,9 +374,13 @@ public final class ScopeBeanFactory {
         return (T) bean;
     }
 
+    /**
+     * 从registeredBeanInfos信息中查找
+     */
     @SuppressWarnings("unchecked")
     private <T> T getBeanInternal(String name, Class<T> type) {
         // All classes are derived from java.lang.Object, cannot filter bean by it
+        // 所有类的父类都是Object，不能通过它来进行类型判断
         if (type == Object.class) {
             return null;
         }
@@ -320,24 +388,24 @@ public final class ScopeBeanFactory {
         BeanInfo firstCandidate = null;
         for (BeanInfo beanInfo : registeredBeanInfos) {
             // if required bean type is same class/superclass/interface of the registered bean
-            if (type.isAssignableFrom(beanInfo.instance.getClass())) {
-                if (StringUtils.isEquals(beanInfo.name, name)) {
-                    return (T) beanInfo.instance;
+            if (!type.isAssignableFrom(beanInfo.instance.getClass())) {
+              continue;
+            }
+            if (StringUtils.isEquals(beanInfo.name, name)) {
+                return (T) beanInfo.instance;
+            } else {
+                // optimize for only one matched bean
+                if (firstCandidate == null) {
+                    firstCandidate = beanInfo;
                 } else {
-                    // optimize for only one matched bean
-                    if (firstCandidate == null) {
-                        firstCandidate = beanInfo;
-                    } else {
-                        if (candidates == null) {
-                            candidates = new ArrayList<>();
-                            candidates.add(firstCandidate);
-                        }
-                        candidates.add(beanInfo);
+                    if (candidates == null) {
+                        candidates = new ArrayList<>();
+                        candidates.add(firstCandidate);
                     }
+                    candidates.add(beanInfo);
                 }
             }
         }
-
         // if bean name not matched and only single candidate
         if (candidates != null) {
             if (candidates.size() == 1) {
@@ -372,6 +440,7 @@ public final class ScopeBeanFactory {
                     }
                 }
             }
+            // 清除缓存
             registeredBeanInfos.clear();
             registeredBeanDefinitions.clear();
             beanCache.clear();
@@ -388,6 +457,9 @@ public final class ScopeBeanFactory {
         }
     }
 
+    /**
+     * bean信息：名字+对象实例
+     */
     static final class BeanInfo {
         private final String name;
         private final Object instance;
@@ -398,11 +470,17 @@ public final class ScopeBeanFactory {
         }
     }
 
+    /**
+     * bean定义
+     */
     static final class BeanDefinition<T> {
 
         private final String name;
         private final Class<T> beanClass;
         private final Supplier<T> beanFactory;
+        /**
+         * 初始化标识
+         */
         private volatile boolean initialized;
 
         BeanDefinition(String name, Class<T> beanClass) {

@@ -16,6 +16,8 @@
  */
 package org.apache.dubbo.metadata;
 
+import java.util.concurrent.ScheduledExecutorService;
+
 import org.apache.dubbo.common.URL;
 import org.apache.dubbo.common.logger.ErrorTypeAwareLogger;
 import org.apache.dubbo.common.logger.LoggerFactory;
@@ -47,9 +49,18 @@ import static org.apache.dubbo.common.utils.CollectionUtils.toTreeSet;
 import static org.apache.dubbo.common.utils.StringUtils.isBlank;
 
 public abstract class AbstractServiceNameMapping implements ServiceNameMapping {
+
     protected final ErrorTypeAwareLogger logger = LoggerFactory.getErrorTypeAwareLogger(getClass());
+
     protected ApplicationModel applicationModel;
+    /**
+     * 映射缓存管理器
+     */
     private final MappingCacheManager mappingCacheManager;
+    /**
+     * 监听器
+     * key: buildMappingKey
+     */
     private final ConcurrentHashMap<String, Set<MappingListener>> mappingListeners = new ConcurrentHashMap<>();
     // mapping lock is shared among registries of the same application.
     private final ConcurrentMap<String, ReentrantLock> mappingLocks = new ConcurrentHashMap<>();
@@ -60,34 +71,32 @@ public abstract class AbstractServiceNameMapping implements ServiceNameMapping {
         Optional<ApplicationConfig> application =
                 applicationModel.getApplicationConfigManager().getApplication();
         if (application.isPresent()) {
-            enableFileCache = Boolean.TRUE.equals(application.get().getEnableFileCache()) ? true : false;
+            enableFileCache = Boolean.TRUE.equals(application.get().getEnableFileCache());
         }
+        ScheduledExecutorService cacheRefreshingScheduledExecutor = applicationModel.getFrameworkModel()
+                .getBeanFactory()
+                .getBean(FrameworkExecutorRepository.class)
+                .getCacheRefreshingScheduledExecutor();
         this.mappingCacheManager = new MappingCacheManager(
                 enableFileCache,
                 applicationModel.tryGetApplicationName(),
-                applicationModel
-                        .getFrameworkModel()
-                        .getBeanFactory()
-                        .getBean(FrameworkExecutorRepository.class)
-                        .getCacheRefreshingScheduledExecutor());
+                cacheRefreshingScheduledExecutor);
     }
 
-    // just for test
+    /**
+     * just for test
+     */
     public void setApplicationModel(ApplicationModel applicationModel) {
         this.applicationModel = applicationModel;
     }
 
     /**
      * Get the service names from the specified Dubbo service interface, group, version and protocol
-     *
-     * @return
      */
     public abstract Set<String> get(URL url);
 
     /**
      * Get the service names from the specified Dubbo service interface, group, version and protocol
-     *
-     * @return
      */
     public abstract Set<String> getAndListen(URL url, MappingListener mappingListener);
 
@@ -96,29 +105,29 @@ public abstract class AbstractServiceNameMapping implements ServiceNameMapping {
     @Override
     public Set<String> getAndListen(URL registryURL, URL subscribedURL, MappingListener listener) {
         String key = ServiceNameMapping.buildMappingKey(subscribedURL);
-        // use previously cached services.
+        // 使用缓存
         Set<String> mappingServices = mappingCacheManager.get(key);
-
         // Asynchronously register listener in case previous cache does not exist or cache expired.
         if (CollectionUtils.isEmpty(mappingServices)) {
             try {
                 logger.info("[METADATA_REGISTER] Local cache mapping is empty");
                 mappingServices = (new AsyncMappingTask(listener, subscribedURL, false)).call();
-            } catch (Exception e) {
-                // ignore
+            } catch (Exception ignore) {
             }
+            // todo
             if (CollectionUtils.isEmpty(mappingServices)) {
                 String registryServices = registryURL.getParameter(SUBSCRIBED_SERVICE_NAMES_KEY);
                 if (StringUtils.isNotEmpty(registryServices)) {
-                    logger.info(subscribedURL.getServiceInterface() + " mapping to " + registryServices
-                            + " instructed by registry subscribed-services.");
+                    logger.info(subscribedURL.getServiceInterface() + " mapping to " + registryServices + " instructed by registry subscribed-services.");
                     mappingServices = parseServices(registryServices);
                 }
             }
+            // 缓存
             if (CollectionUtils.isNotEmpty(mappingServices)) {
                 this.putCachedMapping(ServiceNameMapping.buildMappingKey(subscribedURL), mappingServices);
             }
         } else {
+            // 异步刷新
             ExecutorService executorService = applicationModel
                     .getFrameworkModel()
                     .getBeanFactory()
@@ -126,7 +135,6 @@ public abstract class AbstractServiceNameMapping implements ServiceNameMapping {
                     .getMappingRefreshingExecutor();
             executorService.submit(new AsyncMappingTask(listener, subscribedURL, true));
         }
-
         return mappingServices;
     }
 
@@ -153,9 +161,10 @@ public abstract class AbstractServiceNameMapping implements ServiceNameMapping {
     }
 
     static Set<String> parseServices(String literalServices) {
-        return isBlank(literalServices)
-                ? emptySet()
-                : unmodifiableSet(new TreeSet<>(of(literalServices.split(","))
+        if(isBlank(literalServices)){
+           return emptySet();
+        }
+        return unmodifiableSet(new TreeSet<>(of(literalServices.split(","))
                         .map(String::trim)
                         .filter(StringUtils::isNotEmpty)
                         .collect(toSet())));
@@ -221,8 +230,12 @@ public abstract class AbstractServiceNameMapping implements ServiceNameMapping {
     }
 
     private class AsyncMappingTask implements Callable<Set<String>> {
+
         private final MappingListener listener;
         private final URL subscribedURL;
+        /**
+         * 首次通知
+         */
         private final boolean notifyAtFirstTime;
 
         public AsyncMappingTask(MappingListener listener, URL subscribedURL, boolean notifyAtFirstTime) {
@@ -237,32 +250,29 @@ public abstract class AbstractServiceNameMapping implements ServiceNameMapping {
                 Set<String> mappedServices = emptySet();
                 try {
                     String mappingKey = ServiceNameMapping.buildMappingKey(subscribedURL);
-                    if (listener != null) {
+                    if (listener != null) { // 获取配置并添加监听器
                         mappedServices = toTreeSet(getAndListen(subscribedURL, listener));
-                        Set<MappingListener> listeners = ConcurrentHashMapUtils.computeIfAbsent(
-                                mappingListeners, mappingKey, _k -> new HashSet<>());
+                        Set<MappingListener> listeners = ConcurrentHashMapUtils
+                                .computeIfAbsent(mappingListeners, mappingKey, _k -> new HashSet<>());
                         listeners.add(listener);
                         if (CollectionUtils.isNotEmpty(mappedServices)) {
                             if (notifyAtFirstTime) {
-                                // guarantee at-least-once notification no matter what kind of underlying meta server is
-                                // used.
+                                // guarantee at-least-once notification no matter what kind of underlying meta server is used.
                                 // listener notification will also cause updating of mapping cache.
                                 listener.onEvent(new MappingChangedEvent(mappingKey, mappedServices));
                             }
                         }
                     } else {
+                        // 拉取映射关系并缓存
                         mappedServices = get(subscribedURL);
                         if (CollectionUtils.isNotEmpty(mappedServices)) {
                             AbstractServiceNameMapping.this.putCachedMapping(mappingKey, mappedServices);
                         }
                     }
                 } catch (Exception e) {
-                    logger.error(
-                            COMMON_FAILED_LOAD_MAPPING_CACHE,
-                            "",
-                            "",
-                            "Failed getting mapping info from remote center. ",
-                            e);
+                    logger.error(COMMON_FAILED_LOAD_MAPPING_CACHE,
+                            "", "",
+                            "Failed getting mapping info from remote center. ", e);
                 }
                 return mappedServices;
             }

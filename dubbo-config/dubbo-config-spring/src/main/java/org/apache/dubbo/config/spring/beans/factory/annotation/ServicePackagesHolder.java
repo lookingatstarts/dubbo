@@ -27,7 +27,6 @@ public class ServicePackagesHolder {
     public static final String BEAN_NAME = "dubboServicePackagesHolder";
 
     private final Set<String> scannedPackages = new HashSet<>();
-
     private final Set<String> scannedClasses = new HashSet<>();
 
     public void addScannedPackage(String apackage) {

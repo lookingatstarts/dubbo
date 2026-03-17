@@ -37,12 +37,18 @@ public class HeaderExchanger implements Exchanger {
 
     public static final String NAME = "header";
 
+    /**
+     * @param handler RequestHandler
+     */
     @Override
     public ExchangeClient connect(URL url, ExchangeHandler handler) throws RemotingException {
-        return new HeaderExchangeClient(
-                Transporters.connect(url, new DecodeHandler(new HeaderExchangeHandler(handler))), true);
+        DecodeHandler decodeHandler = new DecodeHandler(new HeaderExchangeHandler(handler));
+        return new HeaderExchangeClient(Transporters.connect(url, decodeHandler), true);
     }
 
+    /**
+     * Exchanger层实现，构建request-response模型
+     */
     @Override
     public ExchangeServer bind(URL url, ExchangeHandler handler) throws RemotingException {
         ExchangeServer server;

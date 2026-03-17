@@ -20,8 +20,12 @@ import org.apache.dubbo.common.URL;
 
 import java.util.Collections;
 
+/**
+ * RegistryFactory的包装类
+ */
 public class RegistryFactoryWrapper implements RegistryFactory {
-    private RegistryFactory registryFactory;
+
+    private final RegistryFactory registryFactory;
 
     public RegistryFactoryWrapper(RegistryFactory registryFactory) {
         this.registryFactory = registryFactory;

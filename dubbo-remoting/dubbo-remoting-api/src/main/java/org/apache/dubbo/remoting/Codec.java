@@ -33,7 +33,7 @@ public interface Codec {
 
     /**
      * Need more input poison.
-     *
+     * 半包/粘包时使用
      * @see #decode(Channel, InputStream)
      */
     Object NEED_MORE_INPUT = new Object();

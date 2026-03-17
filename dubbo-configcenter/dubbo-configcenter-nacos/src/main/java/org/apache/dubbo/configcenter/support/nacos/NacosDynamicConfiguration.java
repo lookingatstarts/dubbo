@@ -62,34 +62,31 @@ import static org.apache.dubbo.metrics.MetricsConstants.SELF_INCREMENT_SIZE;
  */
 public class NacosDynamicConfiguration implements DynamicConfiguration {
 
-    private static final String GET_CONFIG_KEYS_PATH = "/v1/cs/configs";
-
     private final ErrorTypeAwareLogger logger = LoggerFactory.getErrorTypeAwareLogger(getClass());
+    private static final String NACOS_RETRY_KEY = "nacos.retry";
+    private static final String NACOS_RETRY_WAIT_KEY = "nacos.retry-wait";
+    private static final String NACOS_CHECK_KEY = "nacos.check";
     /**
      * the default timeout in millis to get config from nacos
+     * 超时时间
      */
     private static final long DEFAULT_TIMEOUT = 5000L;
-
+    /**
+     * nacos连接配置
+     */
     private final Properties nacosProperties;
-
-    private static final String NACOS_RETRY_KEY = "nacos.retry";
-
-    private static final String NACOS_RETRY_WAIT_KEY = "nacos.retry-wait";
-
-    private static final String NACOS_CHECK_KEY = "nacos.check";
-
     /**
      * The nacos configService
      */
     private final NacosConfigServiceWrapper configService;
-
-    private ApplicationModel applicationModel;
-
     /**
-     * The map store the key to {@link NacosConfigListener} mapping
+     * application范围
+     */
+    private final ApplicationModel applicationModel;
+    /**
+     * Map<配置文件/group，监听器>
      */
     private final ConcurrentMap<String, NacosConfigListener> watchListenerMap;
-
     private final MD5Utils md5Utils = new MD5Utils();
 
     NacosDynamicConfiguration(URL url, ApplicationModel applicationModel) {
@@ -106,6 +103,7 @@ public class NacosDynamicConfiguration implements DynamicConfiguration {
         ConfigService tmpConfigServices = null;
         try {
             for (int i = 0; i < retryTimes + 1; i++) {
+                // 创建nacos配置客户端
                 tmpConfigServices = NacosFactory.createConfigService(nacosProperties);
                 String serverStatus = tmpConfigServices.getServerStatus();
                 boolean configServiceAvailable = testConfigService(tmpConfigServices);
@@ -137,7 +135,6 @@ public class NacosDynamicConfiguration implements DynamicConfiguration {
             Thread.currentThread().interrupt();
             throw new IllegalStateException(e);
         }
-
         if (tmpConfigServices == null) {
             logger.error(
                     CONFIG_ERROR_NACOS,
@@ -147,10 +144,12 @@ public class NacosDynamicConfiguration implements DynamicConfiguration {
             throw new IllegalStateException(
                     "Failed to create nacos config service client. Reason: server status check failed.");
         }
-
         return new NacosConfigServiceWrapper(tmpConfigServices);
     }
 
+    /**
+     * 测试nacos服务是否正常
+     */
     private boolean testConfigService(ConfigService configService) {
         try {
             configService.getConfig("Dubbo-Nacos-Test", "Dubbo-Nacos-Test", DEFAULT_TIMEOUT);
@@ -167,11 +166,13 @@ public class NacosDynamicConfiguration implements DynamicConfiguration {
         return properties;
     }
 
+    /**
+     * serverAddr
+     */
     private void setServerAddr(URL url, Properties properties) {
         StringBuilder serverAddrBuilder = new StringBuilder(url.getHost()) // Host
                 .append(':')
                 .append(url.getPort()); // Port
-
         // Append backup parameter as other servers
         String backup = url.getParameter(BACKUP_KEY);
         if (backup != null) {
@@ -186,27 +187,12 @@ public class NacosDynamicConfiguration implements DynamicConfiguration {
         Map<String, String> parameters = url.getParameters(of(PropertyKeyConst.class));
         // Put all parameters
         properties.putAll(parameters);
+        // username password
         if (StringUtils.isNotEmpty(url.getUsername())) {
             properties.put(USERNAME, url.getUsername());
         }
         if (StringUtils.isNotEmpty(url.getPassword())) {
             properties.put(PASSWORD, url.getPassword());
-        }
-    }
-
-    private static void putPropertyIfAbsent(URL url, Properties properties, String propertyName) {
-        String propertyValue = url.getParameter(propertyName);
-        if (StringUtils.isNotEmpty(propertyValue)) {
-            properties.setProperty(propertyName, propertyValue);
-        }
-    }
-
-    private static void putPropertyIfAbsent(URL url, Properties properties, String propertyName, String defaultValue) {
-        String propertyValue = url.getParameter(propertyName);
-        if (StringUtils.isNotEmpty(propertyValue)) {
-            properties.setProperty(propertyName, propertyValue);
-        } else {
-            properties.setProperty(propertyName, defaultValue);
         }
     }
 
@@ -284,6 +270,9 @@ public class NacosDynamicConfiguration implements DynamicConfiguration {
         return null;
     }
 
+    /**
+     * 发布配置
+     */
     @Override
     public boolean publishConfig(String key, String group, String content) {
         boolean published = false;
@@ -295,6 +284,9 @@ public class NacosDynamicConfiguration implements DynamicConfiguration {
         return published;
     }
 
+    /**
+     * cas设置配置
+     */
     @Override
     public boolean publishConfigCas(String key, String group, String content, Object ticket) {
         try {
@@ -313,6 +305,9 @@ public class NacosDynamicConfiguration implements DynamicConfiguration {
         return DEFAULT_TIMEOUT;
     }
 
+    /**
+     * 删除配置
+     */
     @Override
     public boolean removeConfig(String key, String group) {
         boolean removed = false;
@@ -326,17 +321,20 @@ public class NacosDynamicConfiguration implements DynamicConfiguration {
         return removed;
     }
 
-    private String getProperty(String name, String defaultValue) {
-        return nacosProperties.getProperty(name, defaultValue);
-    }
-
+    /**
+     * nacos监听器
+     */
     public class NacosConfigListener extends AbstractSharedListener {
 
-        private Set<ConfigurationListener> listeners = new CopyOnWriteArraySet<>();
+        /**
+         * 监听器
+         */
+        private final Set<ConfigurationListener> listeners = new CopyOnWriteArraySet<>();
         /**
          * cache data to store old value
+         * Map<dataId,dataContent>
          */
-        private Map<String, String> cacheData = new ConcurrentHashMap<>();
+        private final Map<String, String> cacheData = new ConcurrentHashMap<>();
 
         @Override
         public Executor getExecutor() {
@@ -344,8 +342,7 @@ public class NacosDynamicConfiguration implements DynamicConfiguration {
         }
 
         /**
-         * receive
-         *
+         * 接收配置变化的通知
          * @param dataId     data ID
          * @param group      group
          * @param configInfo content
@@ -360,8 +357,8 @@ public class NacosDynamicConfiguration implements DynamicConfiguration {
             } else {
                 cacheData.put(dataId, configInfo);
             }
+            // 通知监听器
             listeners.forEach(listener -> listener.process(event));
-
             MetricsEventBus.publish(ConfigCenterEvent.toChangeEvent(
                     applicationModel,
                     event.getKey(),
@@ -372,7 +369,6 @@ public class NacosDynamicConfiguration implements DynamicConfiguration {
         }
 
         void addListener(ConfigurationListener configurationListener) {
-
             this.listeners.add(configurationListener);
         }
 
@@ -380,6 +376,9 @@ public class NacosDynamicConfiguration implements DynamicConfiguration {
             this.listeners.remove(configurationListener);
         }
 
+        /**
+         * 通知事件类型
+         */
         private ConfigChangeType getChangeType(String configInfo, String oldValue) {
             if (StringUtils.isBlank(configInfo)) {
                 return ConfigChangeType.DELETED;

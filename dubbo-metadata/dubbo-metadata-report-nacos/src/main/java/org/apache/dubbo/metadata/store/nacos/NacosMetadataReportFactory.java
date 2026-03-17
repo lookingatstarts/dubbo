@@ -24,6 +24,7 @@ import org.apache.dubbo.metadata.report.support.AbstractMetadataReportFactory;
  * metadata report factory impl for nacos
  */
 public class NacosMetadataReportFactory extends AbstractMetadataReportFactory {
+
     @Override
     protected MetadataReport createMetadataReport(URL url) {
         return new NacosMetadataReport(url);

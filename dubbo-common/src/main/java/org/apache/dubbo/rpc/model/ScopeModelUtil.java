@@ -61,6 +61,7 @@ public class ScopeModelUtil {
     }
 
     public static ApplicationModel getOrDefaultApplicationModel(ScopeModel scopeModel) {
+        // 返回默认ApplicationModel
         if (scopeModel == null) {
             return ApplicationModel.defaultModel();
         }
@@ -81,6 +82,9 @@ public class ScopeModelUtil {
         }
     }
 
+    /**
+     * 获取FrameworkModel
+     */
     public static FrameworkModel getFrameworkModel(ScopeModel scopeModel) {
         if (scopeModel == null) {
             return FrameworkModel.defaultModel();

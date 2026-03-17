@@ -34,11 +34,9 @@ import static org.apache.dubbo.common.utils.StringUtils.replace;
 public interface PathUtils {
 
     static String buildPath(String rootPath, String... subPaths) {
-
         Set<String> paths = new LinkedHashSet<>();
         paths.add(rootPath);
         paths.addAll(asList(subPaths));
-
         return normalize(paths.stream().filter(StringUtils::isNotEmpty).collect(Collectors.joining(SLASH)));
     }
 

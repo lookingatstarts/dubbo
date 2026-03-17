@@ -48,22 +48,17 @@ public class MD5Utils {
 
     /**
      * Calculation md5 value of specify string
-     *
-     * @param input
      */
     public String getMd5(String input) {
         byte[] md5;
-        // MessageDigest instance is NOT thread-safe
         synchronized (mdInst) {
             mdInst.update(input.getBytes(UTF_8));
             md5 = mdInst.digest();
         }
-
         int j = md5.length;
-        char str[] = new char[j * 2];
+        char[] str = new char[j * 2];
         int k = 0;
-        for (int i = 0; i < j; i++) {
-            byte byte0 = md5[i];
+        for (byte byte0 : md5) {
             str[k++] = hexDigits[byte0 >>> 4 & 0xf];
             str[k++] = hexDigits[byte0 & 0xf];
         }

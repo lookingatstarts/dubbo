@@ -114,49 +114,107 @@ public class ExtensionLoader<T> {
     private static final Pattern NAME_SEPARATOR = Pattern.compile("\\s*[,]+\\s*");
     private static final String SPECIAL_SPI_PROPERTIES = "special_spi.properties";
 
+    /**
+     * 扩展类实例
+     */
     private final ConcurrentMap<Class<?>, Object> extensionInstances = new ConcurrentHashMap<>(64);
-
+    /**
+     * SPI 接口类
+     */
     private final Class<?> type;
-
+    /**
+     * 注入器
+     * ExtensionInjector接口，没有注入器
+     */
     private final ExtensionInjector injector;
-
+    /**
+     * Map<实现类，beanName>
+     */
     private final ConcurrentMap<Class<?>, String> cachedNames = new ConcurrentHashMap<>();
-
+    /**
+     * 加载类的锁
+      */
     private final ReentrantLock loadExtensionClassesLock = new ReentrantLock();
+    /**
+     * 缓存加载的类
+     */
     private final Holder<Map<String, Class<?>>> cachedClasses = new Holder<>();
-
+    /**
+     * Map<beanName,@org.alibaba.Activate/@org.apache.Activate注解> 缓存实现类及其激活条件
+     */
     private final Map<String, Object> cachedActivates = Collections.synchronizedMap(new LinkedHashMap<>());
     private final Map<String, Set<String>> cachedActivateGroups = Collections.synchronizedMap(new LinkedHashMap<>());
     private final Map<String, String[][]> cachedActivateValues = Collections.synchronizedMap(new LinkedHashMap<>());
+    /**
+     * 缓存实例
+     */
     private final ConcurrentMap<String, Holder<Object>> cachedInstances = new ConcurrentHashMap<>();
+    /**
+     *
+     */
     private final Holder<Object> cachedAdaptiveInstance = new Holder<>();
+    /**
+     * 带有@Adaptive 注解的类，最多只能有一个类带有@Adaptive注解
+     */
     private volatile Class<?> cachedAdaptiveClass = null;
     private String cachedDefaultName;
     private volatile Throwable createAdaptiveInstanceError;
-
+    /**
+     * 包装器类
+     */
     private Set<Class<?>> cachedWrapperClasses;
-
+    /**
+     * 缓存异常
+     */
     private final Map<String, IllegalStateException> exceptions = new ConcurrentHashMap<>();
-
+    /**
+     * spi实现类加载策略：优先加载哪个目录的类，定义目录的优先级
+     */
     private static volatile LoadingStrategy[] strategies = loadLoadingStrategies();
-
+    /**
+     * 特殊的spi接口
+     * Map<接口名>
+     */
     private static final Map<String, String> specialSPILoadingStrategyMap = getSpecialSPILoadingStrategyMap();
-
+    /**
+     * 缓存加载过的资源信息
+     * 软引用：GC时就会回收
+     */
     private static SoftReference<ConcurrentHashMap<java.net.URL, List<String>>> urlListMapCache =
             new SoftReference<>(new ConcurrentHashMap<>());
 
+    /**
+     * 扩展类中不需要注入的方法描述
+     */
     private static final List<String> ignoredInjectMethodsDesc = getIgnoredInjectMethodsDesc();
 
     /**
      * Record all unacceptable exceptions when using SPI
+     * 缓存不接受的扩展名
+     * 不同实现类使用了相同的扩展名
      */
     private final Set<String> unacceptableExceptions = new ConcurrentHashSet<>();
 
     private final ExtensionDirector extensionDirector;
+    /**
+     * 前置处理器
+     */
     private final List<ExtensionPostProcessor> extensionPostProcessors;
+    /**
+     * 初始化策略
+     */
     private InstantiationStrategy instantiationStrategy;
+    /**
+     * 激活条件比较器
+     */
     private final ActivateComparator activateComparator;
+    /**
+     * 容器级别
+     */
     private final ScopeModel scopeModel;
+    /**
+     * 消费标识
+     */
     private final AtomicBoolean destroyed = new AtomicBoolean();
 
     public static void setLoadingStrategies(LoadingStrategy... strategies) {
@@ -166,20 +224,18 @@ public class ExtensionLoader<T> {
     }
 
     /**
-     * Load all {@link Prioritized prioritized} {@link LoadingStrategy Loading Strategies} via {@link ServiceLoader}
-     *
-     * @return non-null
-     * @since 2.7.7
+     * 通过java原生spi加载LoadingStrategy实现
      */
     private static LoadingStrategy[] loadLoadingStrategies() {
-        return stream(load(LoadingStrategy.class).spliterator(), false).sorted().toArray(LoadingStrategy[]::new);
+        return stream(load(LoadingStrategy.class).spliterator(), false)
+                .sorted()
+                .toArray(LoadingStrategy[]::new);
     }
 
     /**
      * some spi are implements by dubbo framework only and scan multi classloaders resources may cause
      * application startup very slow
-     *
-     * @return
+     * 一些特殊的spi实现类是dubbo框架使用，如果被多个类加载器加载可能导致项目启动非常慢
      */
     private static Map<String, String> getSpecialSPILoadingStrategyMap() {
         Map map = new ConcurrentHashMap<>();
@@ -188,14 +244,6 @@ public class ExtensionLoader<T> {
         return map;
     }
 
-    /**
-     * Get all {@link LoadingStrategy Loading Strategies}
-     *
-     * @return non-null
-     * @see LoadingStrategy
-     * @see Prioritized
-     * @since 2.7.7
-     */
     public static List<LoadingStrategy> getLoadingStrategies() {
         return asList(strategies);
     }
@@ -216,13 +264,16 @@ public class ExtensionLoader<T> {
         this.extensionDirector = extensionDirector;
         this.extensionPostProcessors = extensionDirector.getExtensionPostProcessors();
         initInstantiationStrategy();
-        this.injector = (type == ExtensionInjector.class
-                ? null
+        // 注入器
+        this.injector = (type == ExtensionInjector.class ? null
                 : extensionDirector.getExtensionLoader(ExtensionInjector.class).getAdaptiveExtension());
         this.activateComparator = new ActivateComparator(extensionDirector);
         this.scopeModel = scopeModel;
     }
 
+    /**
+     * 初始化策略：通过哪个构造方法实例化对象
+     */
     private void initInstantiationStrategy() {
         instantiationStrategy = extensionPostProcessors.stream()
                 .filter(extensionPostProcessor -> extensionPostProcessor instanceof ScopeModelAccessor)
@@ -232,6 +283,7 @@ public class ExtensionLoader<T> {
     }
 
     /**
+     * 通过ScopeModel获取ExtensionDirector，在获取ExtensionLoader，在获取实例
      * @see ApplicationModel#getExtensionDirector()
      * @see FrameworkModel#getExtensionDirector()
      * @see ModuleModel#getExtensionDirector()
@@ -240,12 +292,13 @@ public class ExtensionLoader<T> {
      */
     @Deprecated
     public static <T> ExtensionLoader<T> getExtensionLoader(Class<T> type) {
+        // FrameworkModel(default) -> ApplicationModel(default) -> ModuleModel(default)
         return ApplicationModel.defaultModel().getDefaultModule().getExtensionLoader(type);
     }
 
-    @Deprecated
-    public static void resetExtensionLoader(Class type) {}
-
+    /**
+     * 销毁
+     */
     public void destroy() {
         if (!destroyed.compareAndSet(false, true)) {
             return;
@@ -262,7 +315,6 @@ public class ExtensionLoader<T> {
             }
         });
         extensionInstances.clear();
-
         // destroy wrapped extension instance
         for (Holder<Object> holder : cachedInstances.values()) {
             Object wrappedInstance = holder.get();
@@ -278,12 +330,18 @@ public class ExtensionLoader<T> {
         cachedInstances.clear();
     }
 
+    /**
+     * 是否销毁
+     */
     private void checkDestroyed() {
         if (destroyed.get()) {
             throw new IllegalStateException("ExtensionLoader is destroyed: " + type);
         }
     }
 
+    /**
+     * 获取扩展名
+     */
     public String getExtensionName(T extensionInstance) {
         return getExtensionName(extensionInstance.getClass());
     }
@@ -321,22 +379,23 @@ public class ExtensionLoader<T> {
      * This is equivalent to {@code getActivateExtension(url, url.getParameter(key).split(","), null)}
      *
      * @param url   url
-     * @param key   url parameter key which used to get extension point names
+     * @param key   url parameter key which used to get extension point names(key是作为url上key去获取扩展点名称)
      * @param group group
      * @return extension list which are activated.
      * @see #getActivateExtension(org.apache.dubbo.common.URL, String[], String)
      */
     public List<T> getActivateExtension(URL url, String key, String group) {
+        // 获取value，多个值通过逗号分隔
         String value = url.getParameter(key);
         return getActivateExtension(url, StringUtils.isEmpty(value) ? null : COMMA_SPLIT_PATTERN.split(value), group);
     }
 
     /**
      * Get activate extensions.
-     *
+     * 获取激活的扩展名
      * @param url    url
-     * @param values extension point names
-     * @param group  group
+     * @param values extension point names(扩展点名称)
+     * @param group  group(分组)
      * @return extension list which are activated
      * @see org.apache.dubbo.common.extension.Activate
      */
@@ -344,27 +403,28 @@ public class ExtensionLoader<T> {
     public List<T> getActivateExtension(URL url, String[] values, String group) {
         checkDestroyed();
         // solve the bug of using @SPI's wrapper method to report a null pointer exception.
+        // 激活的扩展类及其对象
         Map<Class<?>, T> activateExtensionsMap = new TreeMap<>(activateComparator);
-        List<String> names = values == null
-                ? new ArrayList<>(0)
+        // 指定的扩展点名称
+        List<String> names = values == null ? new ArrayList<>(0)
                 : Arrays.stream(values).map(StringUtils::trim).collect(Collectors.toList());
         Set<String> namesSet = new HashSet<>(names);
+        // 不包含-default
         if (!namesSet.contains(REMOVE_VALUE_PREFIX + DEFAULT_KEY)) {
-            if (cachedActivateGroups.size() == 0) {
+            // 缓存@Activate的group value
+            if (cachedActivateGroups.isEmpty()) {
                 synchronized (cachedActivateGroups) {
-                    // cache all extensions
-                    if (cachedActivateGroups.size() == 0) {
+                    if (cachedActivateGroups.isEmpty()) {
                         getExtensionClasses();
+                        // Map<扩招点名称，激活条件>
                         for (Map.Entry<String, Object> entry : cachedActivates.entrySet()) {
                             String name = entry.getKey();
                             Object activate = entry.getValue();
-
                             String[] activateGroup, activateValue;
-
                             if (activate instanceof Activate) {
                                 activateGroup = ((Activate) activate).group();
                                 activateValue = ((Activate) activate).value();
-                            } else if (Dubbo2CompactUtils.isEnabled()
+                            } else if (Dubbo2CompactUtils.isEnabled() // 兼容老版@Activate
                                     && Dubbo2ActivateUtils.isActivateLoaded()
                                     && Dubbo2ActivateUtils.getActivateClass().isAssignableFrom(activate.getClass())) {
                                 activateGroup = Dubbo2ActivateUtils.getGroup((Annotation) activate);
@@ -372,15 +432,22 @@ public class ExtensionLoader<T> {
                             } else {
                                 continue;
                             }
+                            if(activateGroup==null){
+                                activateGroup = new String[0];
+                            }
+                            if(activateValue==null){
+                                activateValue = new String[0];
+                            }
                             cachedActivateGroups.put(name, new HashSet<>(Arrays.asList(activateGroup)));
+                            // url参数的名称
                             String[][] keyPairs = new String[activateValue.length][];
                             for (int i = 0; i < activateValue.length; i++) {
-                                if (activateValue[i].contains(":")) {
+                                if (activateValue[i].contains(":")) { // key-value形式，url.getParameter("key")==value则激活
                                     keyPairs[i] = new String[2];
                                     String[] arr = activateValue[i].split(":");
                                     keyPairs[i][0] = arr[0];
                                     keyPairs[i][1] = arr[1];
-                                } else {
+                                } else { // key形式，url.getParameter("key")不为空则激活
                                     keyPairs[i] = new String[1];
                                     keyPairs[i][0] = activateValue[i];
                                 }
@@ -390,19 +457,16 @@ public class ExtensionLoader<T> {
                     }
                 }
             }
-
-            // traverse all cached extensions
             cachedActivateGroups.forEach((name, activateGroup) -> {
-                if (isMatchGroup(group, activateGroup)
+                if (isMatchGroup(group, activateGroup) // gorup匹配
                         && !namesSet.contains(name)
                         && !namesSet.contains(REMOVE_VALUE_PREFIX + name)
                         && isActive(cachedActivateValues.get(name), url)) {
-
                     activateExtensionsMap.put(getExtensionClass(name), getExtension(name));
                 }
             });
         }
-
+        // 包含default
         if (namesSet.contains(DEFAULT_KEY)) {
             // will affect order
             // `ext1,default,ext2` means ext1 will happens before all of the default extensions while ext2 will after
@@ -421,7 +485,7 @@ public class ExtensionLoader<T> {
                 }
             }
             return extensionsResult;
-        } else {
+        } else {  // 不包含default
             // add extensions, will be sorted by its order
             for (String name : names) {
                 if (name.startsWith(REMOVE_VALUE_PREFIX) || namesSet.contains(REMOVE_VALUE_PREFIX + name)) {
@@ -454,12 +518,14 @@ public class ExtensionLoader<T> {
         if (!activateExtensionsMap.isEmpty()) {
             activateExtensions.addAll(activateExtensionsMap.values());
         }
-
         return activateExtensions;
     }
 
+    /**
+     * group是否匹配
+     */
     private boolean isMatchGroup(String group, Set<String> groups) {
-        if (StringUtils.isEmpty(group)) {
+        if (StringUtils.isEmpty(group)) { // 未指定group，默认匹配
             return true;
         }
         if (CollectionUtils.isNotEmpty(groups)) {
@@ -468,7 +534,11 @@ public class ExtensionLoader<T> {
         return false;
     }
 
+    /**
+     *  为制定
+     */
     private boolean isActive(String[][] keyPairs, URL url) {
+        // 未指定key，默认为true
         if (keyPairs.length == 0) {
             return true;
         }
@@ -482,13 +552,16 @@ public class ExtensionLoader<T> {
             } else {
                 key = keyPair[0];
             }
-
             String realValue = url.getParameter(key);
             if (StringUtils.isEmpty(realValue)) {
                 realValue = url.getAnyMethodParameter(key);
             }
-            if ((keyValue != null && keyValue.equals(realValue))
-                    || (keyValue == null && ConfigUtils.isNotEmpty(realValue))) {
+            // 指定了value
+            if ((keyValue != null && keyValue.equals(realValue))) {
+                return true;
+            }
+            // 单独指定key
+            if((keyValue == null && ConfigUtils.isNotEmpty(realValue))){
                 return true;
             }
         }
@@ -554,6 +627,9 @@ public class ExtensionLoader<T> {
         return extension;
     }
 
+    /**
+     * @param wrap 是否进行包装器增加对象
+     */
     @SuppressWarnings("unchecked")
     public T getExtension(String name, boolean wrap) {
         checkDestroyed();
@@ -769,6 +845,9 @@ public class ExtensionLoader<T> {
         return new IllegalStateException(buf.toString());
     }
 
+    /**
+     * 创建实例
+     */
     @SuppressWarnings("unchecked")
     private T createExtension(String name, boolean wrap) {
         Class<?> clazz = getExtensionClasses().get(name);
@@ -952,14 +1031,19 @@ public class ExtensionLoader<T> {
         return getExtensionClasses().get(name);
     }
 
+    /**
+     * @return 加载扩展类(普通)
+     */
     private Map<String, Class<?>> getExtensionClasses() {
         Map<String, Class<?>> classes = cachedClasses.get();
+        // DCL
         if (classes == null) {
             loadExtensionClassesLock.lock();
             try {
                 classes = cachedClasses.get();
                 if (classes == null) {
                     try {
+                        // 加载类
                         classes = loadExtensionClasses();
                     } catch (InterruptedException e) {
                         logger.error(
@@ -987,24 +1071,24 @@ public class ExtensionLoader<T> {
     private Map<String, Class<?>> loadExtensionClasses() throws InterruptedException {
         checkDestroyed();
         cacheDefaultExtensionName();
-
+        // 缓存加载的类
         Map<String, Class<?>> extensionClasses = new HashMap<>();
-
+        // 根据加载策略去加载类
         for (LoadingStrategy strategy : strategies) {
             loadDirectory(extensionClasses, strategy, type.getName());
-
             // compatible with old ExtensionFactory
+            // 兼容老得ExtensionFactory
             if (this.type == ExtensionInjector.class) {
                 loadDirectory(extensionClasses, strategy, ExtensionFactory.class.getName());
             }
         }
-
         return extensionClasses;
     }
 
     private void loadDirectory(Map<String, Class<?>> extensionClasses, LoadingStrategy strategy, String type)
             throws InterruptedException {
         loadDirectoryInternal(extensionClasses, strategy, type);
+        // 兼容com.alibaba的包名
         if (Dubbo2CompactUtils.isEnabled()) {
             try {
                 String oldType = type.replace("org.apache", "com.alibaba");
@@ -1014,13 +1098,14 @@ public class ExtensionLoader<T> {
                 // if class not found,skip try to load resources
                 ClassUtils.forName(oldType);
                 loadDirectoryInternal(extensionClasses, strategy, oldType);
-            } catch (ClassNotFoundException classNotFoundException) {
+            } catch (ClassNotFoundException ignored) {
 
             }
         }
     }
 
     /**
+     * 默认实现类的bean名称
      * extract and cache default extension name if exists
      */
     private void cacheDefaultExtensionName() {
@@ -1028,9 +1113,8 @@ public class ExtensionLoader<T> {
         if (defaultAnnotation == null) {
             return;
         }
-
         String value = defaultAnnotation.value();
-        if ((value = value.trim()).length() > 0) {
+        if (!(value = value.trim()).isEmpty()) {
             String[] names = NAME_SEPARATOR.split(value);
             if (names.length > 1) {
                 throw new IllegalStateException("More than 1 default extension name on extension " + type.getName()
@@ -1042,21 +1126,24 @@ public class ExtensionLoader<T> {
         }
     }
 
-    private void loadDirectoryInternal(
-            Map<String, Class<?>> extensionClasses, LoadingStrategy loadingStrategy, String type)
-            throws InterruptedException {
+    /**
+     * 加载dubbo内部的类
+     */
+    private void loadDirectoryInternal(Map<String, Class<?>> extensionClasses,
+            LoadingStrategy loadingStrategy, String type) throws InterruptedException {
+        // loadingStrategy.directory()获取加载目录
         String fileName = loadingStrategy.directory() + type;
         try {
+            // 类加载器
             List<ClassLoader> classLoadersToLoad = new LinkedList<>();
-
-            // try to load from ExtensionLoader's ClassLoader first
+            // 优选使用ExtensionLoader的类加载器
             if (loadingStrategy.preferExtensionClassLoader()) {
                 ClassLoader extensionLoaderClassLoader = ExtensionLoader.class.getClassLoader();
                 if (ClassLoader.getSystemClassLoader() != extensionLoaderClassLoader) {
                     classLoadersToLoad.add(extensionLoaderClassLoader);
                 }
             }
-
+            // 是否包含特殊的接口
             if (specialSPILoadingStrategyMap.containsKey(type)) {
                 String internalDirectoryType = specialSPILoadingStrategyMap.get(type);
                 // skip to load spi when name don't match
@@ -1068,9 +1155,10 @@ public class ExtensionLoader<T> {
                 classLoadersToLoad.add(ExtensionLoader.class.getClassLoader());
             } else {
                 // load from scope model
+                // 添加ScopeModel的类加载器
                 Set<ClassLoader> classLoaders = scopeModel.getClassLoaders();
-
-                if (CollectionUtils.isEmpty(classLoaders)) {
+                if (CollectionUtils.isEmpty(classLoaders)) { // ScopeModel的类加载为空
+                    // 加载目录
                     Enumeration<java.net.URL> resources = ClassLoader.getSystemResources(fileName);
                     if (resources != null) {
                         while (resources.hasMoreElements()) {
@@ -1088,7 +1176,6 @@ public class ExtensionLoader<T> {
                     classLoadersToLoad.addAll(classLoaders);
                 }
             }
-
             Map<ClassLoader, Set<java.net.URL>> resources =
                     ClassLoaderResourceLoader.loadResources(fileName, classLoadersToLoad);
             resources.forEach(((classLoader, urls) -> {
@@ -1104,13 +1191,9 @@ public class ExtensionLoader<T> {
         } catch (InterruptedException e) {
             throw e;
         } catch (Throwable t) {
-            logger.error(
-                    COMMON_ERROR_LOAD_EXTENSION,
-                    "",
-                    "",
-                    "Exception occurred when loading extension class (interface: " + type + ", description file: "
-                            + fileName + ").",
-                    t);
+            logger.error(COMMON_ERROR_LOAD_EXTENSION,
+                    "", "",
+                    "Exception occurred when loading extension class (interface: " + type + ", description file: " + fileName + ").", t);
         }
     }
 
@@ -1136,6 +1219,12 @@ public class ExtensionLoader<T> {
         }
     }
 
+    /**
+     * 加载资源
+     * @param extensionClasses 缓存加载的类
+     * @param classLoader 类加载器
+     * @param resourceURL 资源目录
+     */
     private void loadResource(
             Map<String, Class<?>> extensionClasses,
             ClassLoader classLoader,
@@ -1145,6 +1234,7 @@ public class ExtensionLoader<T> {
             String[] excludedPackages,
             String[] onlyExtensionClassLoaderPackages) {
         try {
+            // 加载文件内容
             List<String> newContentList = getResourceContent(resourceURL);
             String clazz;
             for (String line : newContentList) {
@@ -1158,23 +1248,23 @@ public class ExtensionLoader<T> {
                         clazz = line;
                     }
                     if (StringUtils.isNotEmpty(clazz)
-                            && !isExcluded(clazz, excludedPackages)
-                            && isIncluded(clazz, includedPackages)
+                            && !isExcluded(clazz, excludedPackages) // 没有排除
+                            && isIncluded(clazz, includedPackages) // 包含了
                             && !isExcludedByClassLoader(clazz, classLoader, onlyExtensionClassLoaderPackages)) {
-
+                        // 使用指定的类加载器加载实现类
+                        Class<?> extensionClass = Class.forName(clazz, true, classLoader);
                         loadClass(
                                 classLoader,
                                 extensionClasses,
                                 resourceURL,
-                                Class.forName(clazz, true, classLoader),
+                                extensionClass,
                                 name,
                                 overridden);
                     }
                 } catch (Throwable t) {
                     IllegalStateException e = new IllegalStateException(
                             "Failed to load extension class (interface: " + type + ", class line: " + line + ") in "
-                                    + resourceURL + ", cause: " + t.getMessage(),
-                            t);
+                                    + resourceURL + ", cause: " + t.getMessage(), t);
                     exceptions.put(line, e);
                 }
             }
@@ -1189,6 +1279,9 @@ public class ExtensionLoader<T> {
         }
     }
 
+    /**
+     * 根据文件目录加载文件内容
+     */
     private List<String> getResourceContent(java.net.URL resourceURL) throws IOException {
         ConcurrentHashMap<java.net.URL, List<String>> urlListMap = urlListMapCache.get();
         if (urlListMap == null) {
@@ -1199,10 +1292,8 @@ public class ExtensionLoader<T> {
                 }
             }
         }
-
-        List<String> contentList = ConcurrentHashMapUtils.computeIfAbsent(urlListMap, resourceURL, key -> {
+        return ConcurrentHashMapUtils.computeIfAbsent(urlListMap, resourceURL, key -> {
             List<String> newContentList = new ArrayList<>();
-
             try (BufferedReader reader =
                     new BufferedReader(new InputStreamReader(resourceURL.openStream(), StandardCharsets.UTF_8))) {
                 String line;
@@ -1212,7 +1303,7 @@ public class ExtensionLoader<T> {
                         line = line.substring(0, ci);
                     }
                     line = line.trim();
-                    if (line.length() > 0) {
+                    if (!line.isEmpty()) {
                         newContentList.add(line);
                     }
                 }
@@ -1221,24 +1312,23 @@ public class ExtensionLoader<T> {
             }
             return newContentList;
         });
-        return contentList;
     }
 
     private boolean isIncluded(String className, String... includedPackages) {
         if (includedPackages != null && includedPackages.length > 0) {
             for (String includedPackage : includedPackages) {
                 if (className.startsWith(includedPackage + ".")) {
-                    // one match, return true
                     return true;
                 }
             }
-            // none matcher match, return false
             return false;
         }
-        // matcher is empty, return true
         return true;
     }
 
+    /**
+     * 检查包名
+     */
     private boolean isExcluded(String className, String... excludedPackages) {
         if (excludedPackages != null) {
             for (String excludePackage : excludedPackages) {
@@ -1250,12 +1340,17 @@ public class ExtensionLoader<T> {
         return false;
     }
 
-    private boolean isExcludedByClassLoader(
-            String className, ClassLoader classLoader, String... onlyExtensionClassLoaderPackages) {
+    /**
+     * 通过类加载器来排除
+     * 如果spi实现类包名是onlyExtensionClassLoaderPackages，必须由使用加载ExtensionLoader类加载器来加载
+     */
+    private boolean isExcludedByClassLoader(String className, ClassLoader classLoader,
+            String... onlyExtensionClassLoaderPackages) {
         if (onlyExtensionClassLoaderPackages != null) {
             for (String excludePackage : onlyExtensionClassLoaderPackages) {
                 if (className.startsWith(excludePackage + ".")) {
                     // if target classLoader is not ExtensionLoader's classLoader should be excluded
+                    // 必须是加载ExtensionLoader的类加载器
                     return !Objects.equals(ExtensionLoader.class.getClassLoader(), classLoader);
                 }
             }
@@ -1263,6 +1358,13 @@ public class ExtensionLoader<T> {
         return false;
     }
 
+    /**
+     * 对加载的类进行解析
+     * 1、Adaptive类
+     * 2、带@Activate注解的类
+     * 3、wrapper类
+     * 4、普通类
+     */
     private void loadClass(
             ClassLoader classLoader,
             Map<String, Class<?>> extensionClasses,
@@ -1270,34 +1372,33 @@ public class ExtensionLoader<T> {
             Class<?> clazz,
             String name,
             boolean overridden) {
+        // 必须是type的实现类
         if (!type.isAssignableFrom(clazz)) {
             throw new IllegalStateException(
                     "Error occurred when loading extension class (interface: " + type + ", class line: "
                             + clazz.getName() + "), class " + clazz.getName() + " is not subtype of interface.");
         }
-
         boolean isActive = loadClassIfActive(classLoader, clazz);
-
         if (!isActive) {
             return;
         }
-
-        if (clazz.isAnnotationPresent(Adaptive.class)) {
+        if (clazz.isAnnotationPresent(Adaptive.class)) { // 带@Adaptive注解的类
             cacheAdaptiveClass(clazz, overridden);
-        } else if (isWrapperClass(clazz)) {
+        } else if (isWrapperClass(clazz)) { // 装饰器类
             cacheWrapperClass(clazz);
-        } else {
+        } else { // 普通类
             if (StringUtils.isEmpty(name)) {
                 name = findAnnotationName(clazz);
-                if (name.length() == 0) {
+                if (name.isEmpty()) {
                     throw new IllegalStateException("No such extension name for the class " + clazz.getName()
                             + " in the config " + resourceURL);
                 }
             }
-
             String[] names = NAME_SEPARATOR.split(name);
             if (ArrayUtils.isNotEmpty(names)) {
+                // 缓存激活条件
                 cacheActivateClass(clazz, names[0]);
+                // 保存加载的类
                 for (String n : names) {
                     cacheName(clazz, n);
                     saveInExtensionClass(extensionClasses, clazz, n, overridden);
@@ -1308,22 +1409,12 @@ public class ExtensionLoader<T> {
 
     private boolean loadClassIfActive(ClassLoader classLoader, Class<?> clazz) {
         Activate activate = clazz.getAnnotation(Activate.class);
-
         if (activate == null) {
             return true;
         }
-        String[] onClass = null;
-
-        if (activate instanceof Activate) {
-            onClass = ((Activate) activate).onClass();
-        } else if (Dubbo2CompactUtils.isEnabled()
-                && Dubbo2ActivateUtils.isActivateLoaded()
-                && Dubbo2ActivateUtils.getActivateClass().isAssignableFrom(activate.getClass())) {
-            onClass = Dubbo2ActivateUtils.getOnClass(activate);
-        }
-
+        // 激活条件：指定的类是否存在
+        String[] onClass = activate.onClass();
         boolean isActive = true;
-
         if (null != onClass && onClass.length > 0) {
             isActive = Arrays.stream(onClass)
                     .filter(StringUtils::isNotBlank)
@@ -1403,9 +1494,7 @@ public class ExtensionLoader<T> {
     }
 
     /**
-     * test if clazz is a wrapper class
-     * <p>
-     * which has Constructor with given class type as its only argument
+     * 是否为包装器类：构造方法只有一个参数，参数类型为spi接口
      */
     protected boolean isWrapperClass(Class<?> clazz) {
         Constructor<?>[] constructors = clazz.getConstructors();
@@ -1423,7 +1512,6 @@ public class ExtensionLoader<T> {
         if (extension != null) {
             return extension.value();
         }
-
         String name = clazz.getSimpleName();
         if (name.endsWith(type.getSimpleName())) {
             name = name.substring(0, name.length() - type.getSimpleName().length());
@@ -1476,6 +1564,9 @@ public class ExtensionLoader<T> {
         return this.getClass().getName() + "[" + type.getName() + "]";
     }
 
+    /**
+     * 加载properties文件
+     */
     private static Properties loadProperties(ClassLoader classLoader, String resourceName) {
         Properties properties = new Properties();
         if (classLoader != null) {
@@ -1496,7 +1587,6 @@ public class ExtensionLoader<T> {
                 logger.error(CONFIG_FAILED_LOAD_ENV_VARIABLE, "", "", "load properties failed.", ex);
             }
         }
-
         return properties;
     }
 

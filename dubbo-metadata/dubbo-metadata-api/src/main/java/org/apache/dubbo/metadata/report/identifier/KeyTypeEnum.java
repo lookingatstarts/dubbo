@@ -26,12 +26,19 @@ import static org.apache.dubbo.metadata.MetadataConstants.KEY_SEPARATOR;
  * 2019-08-15
  */
 public enum KeyTypeEnum {
+
+    /**
+     * / 分隔
+     */
     PATH(PATH_SEPARATOR) {
         public String build(String one, String... others) {
             return buildPath(one, others);
         }
     },
 
+    /**
+     * : 分隔
+     */
     UNIQUE_KEY(KEY_SEPARATOR) {
         public String build(String one, String... others) {
             StringBuilder keyBuilder = new StringBuilder(one);
@@ -42,6 +49,9 @@ public enum KeyTypeEnum {
         }
     };
 
+    /**
+     * 分隔符
+     */
     final String separator;
 
     KeyTypeEnum(String separator) {
@@ -50,10 +60,6 @@ public enum KeyTypeEnum {
 
     /**
      * Build Key
-     *
-     * @param one    one
-     * @param others the others
-     * @return
      * @since 2.7.8
      */
     public abstract String build(String one, String... others);

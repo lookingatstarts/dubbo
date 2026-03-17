@@ -23,6 +23,7 @@ import java.lang.reflect.Type;
 import java.util.Map;
 
 /**
+ * 数组类型builder
  * 2015/1/27.
  */
 public class ArrayTypeBuilder implements TypeBuilder {
@@ -42,9 +43,11 @@ public class ArrayTypeBuilder implements TypeBuilder {
         if (td != null) {
             return td;
         }
+        // 类型
         td = new TypeDefinition(canonicalName);
         typeCache.put(canonicalName, td);
         // Process the component type of array.
+        // 数组元素类型
         Class<?> componentType = clazz.getComponentType();
         TypeDefinition itemTd = TypeDefinitionBuilder.build(componentType, componentType, typeCache);
         if (itemTd != null) {

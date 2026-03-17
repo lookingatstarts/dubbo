@@ -68,6 +68,9 @@ public class DubboBootstrapApplicationListener implements ApplicationListener, A
         this.shouldInitConfigBeans = shouldInitConfigBeans;
     }
 
+    /**
+     * 设置bootstrap
+     */
     private void setBootstrap(DubboBootstrap bootstrap) {
         this.bootstrap = bootstrap;
         if (bootstrap.getTakeoverMode() != BootstrapTakeoverMode.MANUAL) {

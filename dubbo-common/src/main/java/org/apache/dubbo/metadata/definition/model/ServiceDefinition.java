@@ -16,8 +16,6 @@
  */
 package org.apache.dubbo.metadata.definition.model;
 
-import org.apache.dubbo.metadata.definition.util.ClassUtils;
-
 import java.io.Serializable;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -31,18 +29,16 @@ public class ServiceDefinition implements Serializable {
 
     /**
      * the canonical name of interface
-     *
-     * @see Class#getCanonicalName()
      */
     private String canonicalName;
-
     /**
      * the location of class file
-     *
-     * @see ClassUtils#getCodeSource(Class)
      */
     private String codeSource;
 
+    /**
+     * 方法列表
+     */
     private List<MethodDefinition> methods;
 
     /**

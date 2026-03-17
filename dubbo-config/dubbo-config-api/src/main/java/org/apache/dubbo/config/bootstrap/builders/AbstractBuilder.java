@@ -24,7 +24,8 @@ import java.util.Map;
 
 /**
  * AbstractBuilder
- *
+ * AbstractConfig配置构造器
+ * 建造者设计模式
  * @param <C> The type of {@link AbstractConfig Config}
  * @param <B> The type of {@link AbstractBuilder Builder}
  * @since 2.7
@@ -59,6 +60,9 @@ public abstract class AbstractBuilder<C extends AbstractConfig, B extends Abstra
         return parameters;
     }
 
+    /**
+     * 设置ID
+     */
     protected void build(C instance) {
         if (!StringUtils.isEmpty(id)) {
             instance.setId(id);
@@ -67,8 +71,6 @@ public abstract class AbstractBuilder<C extends AbstractConfig, B extends Abstra
 
     /**
      * Build an instance of {@link AbstractConfig config}
-     *
-     * @return an instance of {@link AbstractConfig config}
      */
     public abstract C build();
 }

@@ -113,9 +113,11 @@ public class DubboProtocol extends AbstractProtocol {
     public DubboProtocol(FrameworkModel frameworkModel) {
         requestHandler = new ExchangeHandlerAdapter(frameworkModel) {
 
+            /**
+             * 响应请求
+             */
             @Override
             public CompletableFuture<Object> reply(ExchangeChannel channel, Object message) throws RemotingException {
-
                 if (!(message instanceof Invocation)) {
                     throw new RemotingException(
                             channel,
@@ -126,9 +128,12 @@ public class DubboProtocol extends AbstractProtocol {
                                     + ", channel: consumer: " + channel.getRemoteAddress() + " --> provider: "
                                     + channel.getLocalAddress());
                 }
-
+                // rpc参数
                 Invocation inv = (Invocation) message;
-                Invoker<?> invoker = inv.getInvoker() == null ? getInvoker(channel, inv) : inv.getInvoker();
+                Invoker<?> invoker = inv.getInvoker();
+                if(invoker==null){
+                    invoker = getInvoker(channel, inv);
+                }
                 // switch TCCL
                 if (invoker.getUrl().getServiceModel() != null) {
                     Thread.currentThread()
@@ -164,6 +169,7 @@ public class DubboProtocol extends AbstractProtocol {
                     }
                 }
                 RpcContext.getServiceContext().setRemoteAddress(channel.getRemoteAddress());
+                // 调用目标方法
                 Result result = invoker.invoke(inv);
                 return result.thenApply(Function.identity());
             }
@@ -192,7 +198,7 @@ public class DubboProtocol extends AbstractProtocol {
             }
 
             private void invoke(Channel channel, String methodKey) {
-                Invocation invocation = createInvocation(channel, channel.getUrl(), methodKey);
+                Invocation invocation = createInvocation(channel.getUrl(), methodKey);
                 if (invocation != null) {
                     try {
                         if (Boolean.TRUE.toString().equals(invocation.getAttachment(STUB_EVENT_KEY))) {
@@ -229,17 +235,15 @@ public class DubboProtocol extends AbstractProtocol {
              * FIXME channel.getUrl() always binds to a fixed service, and this service is random.
              * we can choose to use a common service to carry onConnect event if there's no easy way to get the specific
              * service this connection is binding to.
-             * @param channel
              * @param url
              * @param methodKey
              * @return
              */
-            private Invocation createInvocation(Channel channel, URL url, String methodKey) {
+            private Invocation createInvocation(URL url, String methodKey) {
                 String method = url.getParameter(methodKey);
                 if (method == null || method.length() == 0) {
                     return null;
                 }
-
                 RpcInvocation invocation = new RpcInvocation(
                         url.getServiceModel(),
                         method,
@@ -254,7 +258,6 @@ public class DubboProtocol extends AbstractProtocol {
                 if (url.getParameter(STUB_EVENT_KEY, false)) {
                     invocation.setAttachment(STUB_EVENT_KEY, Boolean.TRUE.toString());
                 }
-
                 return invocation;
             }
         };
@@ -332,13 +335,16 @@ public class DubboProtocol extends AbstractProtocol {
         return DEFAULT_PORT;
     }
 
+    /**
+     * 暴露服务
+     */
     @Override
     public <T> Exporter<T> export(Invoker<T> invoker) throws RpcException {
         checkDestroyed();
         URL url = invoker.getUrl();
-
         // export service.
         String key = serviceKey(url);
+        // 使用map缓存，后续requestHandler找到DubboExporter,找到Invoker，进行目标方法调用
         DubboExporter<T> exporter = new DubboExporter<>(invoker, key, exporterMap);
 
         // export a stub service for dispatching event
@@ -346,7 +352,7 @@ public class DubboProtocol extends AbstractProtocol {
         boolean isCallbackService = url.getParameter(IS_CALLBACK_SERVICE, false);
         if (isStubSupportEvent && !isCallbackService) {
             String stubServiceMethods = url.getParameter(STUB_EVENT_METHODS_KEY);
-            if (stubServiceMethods == null || stubServiceMethods.length() == 0) {
+            if (stubServiceMethods == null || stubServiceMethods.isEmpty()) {
                 if (logger.isWarnEnabled()) {
                     logger.warn(
                             PROTOCOL_UNSUPPORTED,
@@ -357,7 +363,7 @@ public class DubboProtocol extends AbstractProtocol {
                 }
             }
         }
-
+        // 开启服务器
         openServer(url);
         optimizeSerialization(url);
 
@@ -368,9 +374,8 @@ public class DubboProtocol extends AbstractProtocol {
         checkDestroyed();
         // find server.
         String key = url.getAddress();
-        // client can export a service which only for server to invoke
         boolean isServer = url.getParameter(IS_SERVER_KEY, true);
-
+        // DCL创建服务器
         if (isServer) {
             ProtocolServer server = serverMap.get(key);
             if (server == null) {
@@ -382,7 +387,6 @@ public class DubboProtocol extends AbstractProtocol {
                     }
                 }
             }
-
             // server supports reset, use together with override
             server.reset(url);
         }
@@ -394,6 +398,9 @@ public class DubboProtocol extends AbstractProtocol {
         }
     }
 
+    /**
+     * ProtocolServer -> ExchangerServer
+     */
     private ProtocolServer createServer(URL url) {
         url = URLBuilder.from(url)
                 // send readonly event when server closes, it's enabled by default
@@ -410,14 +417,13 @@ public class DubboProtocol extends AbstractProtocol {
                         .hasExtension(transporter)) {
             throw new RpcException("Unsupported server type: " + transporter + ", url: " + url);
         }
-
+        // Exchanger层
         ExchangeServer server;
         try {
             server = Exchangers.bind(url, requestHandler);
         } catch (RemotingException e) {
             throw new RpcException("Fail to start server(url: " + url + ") " + e.getMessage(), e);
         }
-
         transporter = url.getParameter(CLIENT_KEY);
         if (StringUtils.isNotEmpty(transporter)
                 && !url.getOrDefaultFrameworkModel()
@@ -425,12 +431,14 @@ public class DubboProtocol extends AbstractProtocol {
                         .hasExtension(transporter)) {
             throw new RpcException("Unsupported client type: " + transporter);
         }
-
         DubboProtocolServer protocolServer = new DubboProtocolServer(server);
         loadServerProperties(protocolServer);
         return protocolServer;
     }
 
+    /**
+     * RegistryDirectory根据提供者url创建Invoker
+     */
     @Override
     public <T> Invoker<T> refer(Class<T> type, URL url) throws RpcException {
         checkDestroyed();
@@ -441,14 +449,15 @@ public class DubboProtocol extends AbstractProtocol {
     public <T> Invoker<T> protocolBindingRefer(Class<T> serviceType, URL url) throws RpcException {
         checkDestroyed();
         optimizeSerialization(url);
-
         // create rpc invoker.
         DubboInvoker<T> invoker = new DubboInvoker<>(serviceType, url, getClients(url), invokers);
         invokers.add(invoker);
-
         return invoker;
     }
 
+    /**
+     * 创建客户端ExchangeClient
+     */
     private ClientsProvider getClients(URL url) {
         int connections = url.getParameter(CONNECTIONS_KEY, 0);
         // whether to share connection
@@ -534,9 +543,7 @@ public class DubboProtocol extends AbstractProtocol {
     }
 
     /**
-     * Create new connection
-     *
-     * @param url
+     * 创建客户端ExchangeClient
      */
     private ExchangeClient initClient(URL url) {
         /*
@@ -544,7 +551,6 @@ public class DubboProtocol extends AbstractProtocol {
          * which means params are shared among different services. Since client is shared among services this is currently not a problem.
          */
         String str = url.getParameter(CLIENT_KEY, url.getParameter(SERVER_KEY, DEFAULT_REMOTING_CLIENT));
-
         // BIO is not allowed since it has severe performance issue.
         if (StringUtils.isNotEmpty(str)
                 && !url.getOrDefaultFrameworkModel()

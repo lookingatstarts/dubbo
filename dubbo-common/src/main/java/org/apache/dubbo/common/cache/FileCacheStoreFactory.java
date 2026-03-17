@@ -41,6 +41,8 @@ import static org.apache.dubbo.common.constants.LoggerCodeConstants.COMMON_CACHE
 /**
  * ClassLoader Level static share.
  * Prevent FileCacheStore being operated in multi-application
+ *
+ * FileCacheStore工厂类
  */
 public final class FileCacheStoreFactory {
 
@@ -53,10 +55,15 @@ public final class FileCacheStoreFactory {
 
     private static final ErrorTypeAwareLogger logger =
             LoggerFactory.getErrorTypeAwareLogger(FileCacheStoreFactory.class);
+    /**
+     * key：文件目录
+     */
     private static final ConcurrentMap<String, FileCacheStore> cacheMap = new ConcurrentHashMap<>();
-
     private static final String SUFFIX = ".dubbo.cache";
     private static final char ESCAPE_MARK = '%';
+    /**
+     * 合法的字符
+     */
     private static final Set<Character> LEGAL_CHARACTERS = Collections.unmodifiableSet(new HashSet<Character>() {
         {
             // - $ . _ 0-9 a-z A-Z
@@ -88,43 +95,35 @@ public final class FileCacheStoreFactory {
         if (basePath.endsWith(File.separator)) {
             basePath = basePath.substring(0, basePath.length() - 1);
         }
-
         File candidate = new File(basePath);
         Path path = candidate.toPath();
-
         // ensure cache store path exists
         if (!candidate.isDirectory()) {
             try {
                 Files.createDirectories(path);
             } catch (IOException e) {
                 // 0-3 - cache path inaccessible
-
                 logger.error(
                         COMMON_CACHE_PATH_INACCESSIBLE,
                         "inaccessible of cache path",
                         "",
                         "Cache store path can't be created: ",
                         e);
-
                 throw new RuntimeException("Cache store path can't be created: " + candidate, e);
             }
         }
-
         cacheName = safeName(cacheName);
+        // 追加.dubbo.cache后缀
         if (!cacheName.endsWith(SUFFIX)) {
             cacheName = cacheName + SUFFIX;
         }
-
         String cacheFilePath = basePath + File.separator + cacheName;
-
         return ConcurrentHashMapUtils.computeIfAbsent(cacheMap, cacheFilePath, k -> getFile(k, enableFileCache));
     }
 
     /**
      * sanitize a name for valid file or directory name
-     *
-     * @param name origin file name
-     * @return sanitized version of name
+     * 净化成合法的名字
      */
     private static String safeName(String name) {
         int len = name.length();
@@ -143,44 +142,37 @@ public final class FileCacheStoreFactory {
 
     /**
      * Get a file object for the given name
-     *
-     * @param name the file name
-     * @return a file object
      */
     private static FileCacheStore getFile(String name, boolean enableFileCache) {
         if (!enableFileCache) {
             return FileCacheStore.Empty.getInstance(name);
         }
-
         try {
             FileCacheStore.Builder builder = FileCacheStore.newBuilder();
             tryFileLock(builder, name);
             File file = new File(name);
-
             if (!file.exists()) {
                 Path pathObjectOfFile = file.toPath();
                 Files.createFile(pathObjectOfFile);
             }
-
             builder.cacheFilePath(name).cacheFile(file);
-
             return builder.build();
         } catch (Throwable t) {
-
             logger.warn(
                     COMMON_CACHE_PATH_INACCESSIBLE,
                     "inaccessible of cache path",
                     "",
                     "Failed to create file store cache. Local file cache will be disabled. Cache file name: " + name,
                     t);
-
             return FileCacheStore.Empty.getInstance(name);
         }
     }
 
+    /**
+     *  尝试加锁
+     */
     private static void tryFileLock(FileCacheStore.Builder builder, String fileName) throws PathNotExclusiveException {
         File lockFile = new File(fileName + ".lock");
-
         FileLock dirLock;
         try {
             lockFile.createNewFile();
@@ -194,12 +186,10 @@ public final class FileCacheStoreFactory {
         } catch (IOException ioe) {
             throw new RuntimeException(ioe);
         }
-
         if (dirLock == null) {
             throw new PathNotExclusiveException(
                     fileName + " is not exclusive. Maybe multiple Dubbo instances are using the same folder.");
         }
-
         lockFile.deleteOnExit();
         builder.directoryLock(dirLock).lockFile(lockFile);
     }

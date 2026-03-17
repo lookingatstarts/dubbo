@@ -247,7 +247,6 @@ public abstract class AbstractServiceBuilder<T extends AbstractServiceConfig, B 
     @Override
     public void build(T instance) {
         super.build(instance);
-
         if (!StringUtils.isEmpty(version)) {
             instance.setVersion(version);
         }

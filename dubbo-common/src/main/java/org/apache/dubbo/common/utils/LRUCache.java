@@ -23,7 +23,7 @@ import java.util.function.Function;
 
 /**
  * A 'least recently used' cache based on LinkedHashMap.
- *
+ * LRU缓存实现，基于LinkedHashMap，线程安全
  * @param <K> key
  * @param <V> value
  */
@@ -42,10 +42,14 @@ public class LRUCache<K, V> extends LinkedHashMap<K, V> {
     }
 
     public LRUCache(int maxCapacity) {
+        // accessOrder必须为true
         super(16, DEFAULT_LOAD_FACTOR, true);
         this.maxCapacity = maxCapacity;
     }
 
+    /**
+     * 重写removeEldestEntry(Entry<K,V> eldest)方法
+     */
     @Override
     protected boolean removeEldestEntry(java.util.Map.Entry<K, V> eldest) {
         return size() > maxCapacity;

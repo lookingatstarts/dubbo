@@ -31,6 +31,7 @@ import static org.apache.dubbo.registry.Constants.DEFAULT_REGISTRY;
 
 /**
  * RegistryProtocol
+ * 兼容接口级别注册
  */
 public class InterfaceCompatibleRegistryProtocol extends RegistryProtocol {
 

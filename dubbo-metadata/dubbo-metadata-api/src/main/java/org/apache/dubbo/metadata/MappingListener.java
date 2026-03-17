@@ -16,7 +16,14 @@
  */
 package org.apache.dubbo.metadata;
 
+/**
+ * 映射监听器
+ */
 public interface MappingListener {
+
+    /**
+     * 处理事件
+     */
     void onEvent(MappingChangedEvent event);
 
     void stop();

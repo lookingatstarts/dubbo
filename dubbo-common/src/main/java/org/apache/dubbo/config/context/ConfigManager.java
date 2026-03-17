@@ -58,6 +58,9 @@ public class ConfigManager extends AbstractConfigManager implements ApplicationE
     public static final String BEAN_NAME = "dubboConfigManager";
     public static final String DUBBO_CONFIG_MODE = ConfigKeys.DUBBO_CONFIG_MODE;
 
+    /**
+     * application范围
+     */
     public ConfigManager(ApplicationModel applicationModel) {
         super(
                 applicationModel,
@@ -85,10 +88,8 @@ public class ConfigManager extends AbstractConfigManager implements ApplicationE
         return applicationModel.getApplicationConfigManager().getOrAddProtocol(idOrName);
     }
 
-    // ApplicationConfig correlative methods
-
     /**
-     * Set application config
+     * ApplicationConfig correlative methods
      */
     @DisableInject
     public void setApplication(ApplicationConfig application) {
@@ -103,8 +104,9 @@ public class ConfigManager extends AbstractConfigManager implements ApplicationE
         return getApplication().orElseThrow(() -> new IllegalStateException("There's no ApplicationConfig specified."));
     }
 
-    // MonitorConfig correlative methods
-
+    /**
+     * MonitorConfig correlative methods
+     */
     @DisableInject
     public void setMonitor(MonitorConfig monitor) {
         addConfig(monitor);
@@ -114,6 +116,9 @@ public class ConfigManager extends AbstractConfigManager implements ApplicationE
         return ofNullable(getSingleConfig(getTagName(MonitorConfig.class)));
     }
 
+    /**
+     * MetricsConfig correlative methods
+     */
     @DisableInject
     public void setMetrics(MetricsConfig metrics) {
         addConfig(metrics);
@@ -123,6 +128,9 @@ public class ConfigManager extends AbstractConfigManager implements ApplicationE
         return ofNullable(getSingleConfig(getTagName(MetricsConfig.class)));
     }
 
+    /**
+     * TracingConfig correlative methods
+     */
     @DisableInject
     public void setTracing(TracingConfig tracing) {
         addConfig(tracing);
@@ -132,6 +140,9 @@ public class ConfigManager extends AbstractConfigManager implements ApplicationE
         return ofNullable(getSingleConfig(getTagName(TracingConfig.class)));
     }
 
+    /**
+     * SslConfig correlative methods
+     */
     @DisableInject
     public void setSsl(SslConfig sslConfig) {
         addConfig(sslConfig);
@@ -141,8 +152,9 @@ public class ConfigManager extends AbstractConfigManager implements ApplicationE
         return ofNullable(getSingleConfig(getTagName(SslConfig.class)));
     }
 
-    // ConfigCenterConfig correlative methods
-
+    /**
+     * ConfigCenterConfig correlative methods
+     */
     public void addConfigCenter(ConfigCenterConfig configCenter) {
         addConfig(configCenter);
     }
@@ -168,8 +180,9 @@ public class ConfigManager extends AbstractConfigManager implements ApplicationE
         return getConfigs(getTagName(ConfigCenterConfig.class));
     }
 
-    // MetadataReportConfig correlative methods
-
+    /**
+     * MetadataReportConfig correlative(相关的) methods
+     */
     public void addMetadataReport(MetadataReportConfig metadataReportConfig) {
         addConfig(metadataReportConfig);
     }
@@ -182,6 +195,9 @@ public class ConfigManager extends AbstractConfigManager implements ApplicationE
         return getConfigs(getTagName(MetadataReportConfig.class));
     }
 
+    /**
+     * 获取默认配置
+     */
     public Collection<MetadataReportConfig> getDefaultMetadataConfigs() {
         Collection<MetadataReportConfig> defaults =
                 getDefaultConfigs(getConfigsMap(getTagName(MetadataReportConfig.class)));
@@ -191,8 +207,9 @@ public class ConfigManager extends AbstractConfigManager implements ApplicationE
         return defaults;
     }
 
-    // ProtocolConfig correlative methods
-
+    /**
+     * ProtocolConfig correlative(相关的) methods
+     */
     public void addProtocol(ProtocolConfig protocolConfig) {
         addConfig(protocolConfig);
     }
@@ -207,12 +224,14 @@ public class ConfigManager extends AbstractConfigManager implements ApplicationE
         return getConfig(ProtocolConfig.class, idOrName);
     }
 
+    /**
+     * 不存在就添加Protocol
+     */
     public ProtocolConfig getOrAddProtocol(String idOrName) {
         Optional<ProtocolConfig> protocol = getProtocol(idOrName);
         if (protocol.isPresent()) {
             return protocol.get();
         }
-
         // Avoiding default protocol configuration overriding custom protocol configuration
         // due to `getOrAddProtocol` being called when they are not loaded
         idOrName = idOrName + ".default";
@@ -220,9 +239,7 @@ public class ConfigManager extends AbstractConfigManager implements ApplicationE
         if (protocol.isPresent()) {
             return protocol.get();
         }
-
         ProtocolConfig protocolConfig = addConfig(new ProtocolConfig(idOrName));
-
         // addProtocol triggers refresh when other protocols exist in the ConfigManager.
         // so refresh is only done when ProtocolConfig is not refreshed.
         if (!protocolConfig.isRefreshed()) {
@@ -245,8 +262,9 @@ public class ConfigManager extends AbstractConfigManager implements ApplicationE
         return getConfigs(getTagName(ProtocolConfig.class));
     }
 
-    // RegistryConfig correlative methods
-
+    /**
+     * RegistryConfig correlative methods
+     */
     public void addRegistry(RegistryConfig registryConfig) {
         addConfig(registryConfig);
     }
@@ -269,59 +287,58 @@ public class ConfigManager extends AbstractConfigManager implements ApplicationE
         return getConfigs(getTagName(RegistryConfig.class));
     }
 
+    /**
+     * 刷新配置
+     */
     @Override
     public void refreshAll() {
-        // refresh all configs here
+        // 仅支持单个实例的配置类
         getApplication().ifPresent(ApplicationConfig::refresh);
         getMonitor().ifPresent(MonitorConfig::refresh);
         getMetrics().ifPresent(MetricsConfig::refresh);
         getTracing().ifPresent(TracingConfig::refresh);
         getSsl().ifPresent(SslConfig::refresh);
-
+        // 支持多个实例的配置类
         getProtocols().forEach(ProtocolConfig::refresh);
         getRegistries().forEach(RegistryConfig::refresh);
         getConfigCenters().forEach(ConfigCenterConfig::refresh);
         getMetadataConfigs().forEach(MetadataReportConfig::refresh);
     }
 
+    /**
+     * 加载配置
+     */
     @Override
     public void loadConfigs() {
         // application config has load before starting config center
         // load dubbo.applications.xxx
         loadConfigsOfTypeFromProps(ApplicationConfig.class);
-
         // load dubbo.monitors.xxx
         loadConfigsOfTypeFromProps(MonitorConfig.class);
-
         // load dubbo.metrics.xxx
         loadConfigsOfTypeFromProps(MetricsConfig.class);
-
-        // load dubbo.tracing.xxx
+        // load dubbo.tracings.xxx
         loadConfigsOfTypeFromProps(TracingConfig.class);
-
-        // load multiple config types:
         // load dubbo.protocols.xxx
         loadConfigsOfTypeFromProps(ProtocolConfig.class);
-
         // load dubbo.registries.xxx
         loadConfigsOfTypeFromProps(RegistryConfig.class);
-
-        // load dubbo.metadata-report.xxx
+        // load dubbo.metadata-reports.xxx
         loadConfigsOfTypeFromProps(MetadataReportConfig.class);
-
         // config centers has been loaded before starting config center
         // loadConfigsOfTypeFromProps(ConfigCenterConfig.class);
-
+        // 刷新配置
         refreshAll();
-
         checkConfigs();
-
-        // set model name
+        // 设置model name
         if (StringUtils.isBlank(applicationModel.getModelName())) {
             applicationModel.setModelName(applicationModel.getApplicationName());
         }
     }
 
+    /**
+     * 检查配置
+     */
     private void checkConfigs() {
         // check config types (ignore metadata-center)
         List<Class<? extends AbstractConfig>> multipleConfigTypes = Arrays.asList(
@@ -332,7 +349,6 @@ public class ConfigManager extends AbstractConfigManager implements ApplicationE
                 MetricsConfig.class,
                 TracingConfig.class,
                 SslConfig.class);
-
         for (Class<? extends AbstractConfig> configType : multipleConfigTypes) {
             checkDefaultAndValidateConfigs(configType);
         }
@@ -351,7 +367,6 @@ public class ConfigManager extends AbstractConfigManager implements ApplicationE
             }
             protocolPortMap.put(port, protocol);
         }
-
         // Log the current configurations.
         logger.info("The current configurations or effective configurations are as follows:");
         for (Class<? extends AbstractConfig> configType : multipleConfigTypes) {
@@ -359,6 +374,9 @@ public class ConfigManager extends AbstractConfigManager implements ApplicationE
         }
     }
 
+    /**
+     * 配置模式
+     */
     public ConfigMode getConfigMode() {
         return configMode;
     }

@@ -17,7 +17,10 @@
 package org.apache.dubbo.common.stream;
 
 /**
- * StreamObserver is a common streaming API. It is an observer for receiving messages.
+ * StreamObserver is a common streaming API.
+ *
+ * It is an observer(观察者) for receiving messages.
+ *
  * Implementations are NOT required to be thread-safe.
  *
  * @param <T> type of message

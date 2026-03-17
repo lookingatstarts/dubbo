@@ -35,29 +35,37 @@ import static org.apache.dubbo.common.constants.CommonConstants.COMMA_SEPARATOR;
 import static org.apache.dubbo.common.extension.ExtensionScope.APPLICATION;
 
 /**
- * This will interact with remote metadata center to find the interface-app mapping and will cache the data locally.
+ * This will interact(交互) with remote metadata center to find the interface-app mapping and will cache the data locally.(并在本地缓存)
+ * interface接口和app应用的映射关系
  *
  * Call variants of getCachedMapping() methods whenever need to use the mapping data.
+ * 无论什么时候需要使用映射数据都可以调用getCachedMapping方法
  */
 @SPI(value = "metadata", scope = APPLICATION)
 public interface ServiceNameMapping extends Destroyable {
 
+    /**
+     * group默认为mapping
+     */
     String DEFAULT_MAPPING_GROUP = "mapping";
 
     /**
      * Map the specified Dubbo service interface, group, version and protocol to current Dubbo service name
+     * 添加服务接口-应用 映射关系
      */
     boolean map(URL url);
 
+    /**
+     * 是否有可用的元数据中心
+     */
     boolean hasValidMetadataCenter();
 
     /**
      * Get the default extension of {@link ServiceNameMapping}
-     *
-     * @return non-null {@link ServiceNameMapping}
      */
     static ServiceNameMapping getDefaultExtension(ScopeModel scopeModel) {
-        return ScopeModelUtil.getApplicationModel(scopeModel).getDefaultExtension(ServiceNameMapping.class);
+        return ScopeModelUtil.getApplicationModel(scopeModel)
+                .getDefaultExtension(ServiceNameMapping.class);
     }
 
     static String buildMappingKey(URL url) {
@@ -66,7 +74,7 @@ public interface ServiceNameMapping extends Destroyable {
 
     static String buildGroup(String serviceInterface) {
         // the issue : https://github.com/apache/dubbo/issues/4671
-        //        return DEFAULT_MAPPING_GROUP + SLASH + serviceInterface;
+        // return DEFAULT_MAPPING_GROUP + SLASH + serviceInterface;
         return serviceInterface;
     }
 
@@ -74,17 +82,18 @@ public interface ServiceNameMapping extends Destroyable {
         if (CollectionUtils.isEmpty(serviceNames)) {
             return "";
         }
-
         StringBuilder builder = new StringBuilder();
         for (String n : serviceNames) {
             builder.append(n);
             builder.append(COMMA_SEPARATOR);
         }
-
         builder.deleteCharAt(builder.length() - 1);
         return builder.toString();
     }
 
+    /**
+     * content app1,aap2,app3格式存储
+     */
     static Set<String> getAppNames(String content) {
         if (StringUtils.isBlank(content)) {
             return emptySet();
@@ -103,12 +112,6 @@ public interface ServiceNameMapping extends Destroyable {
         return AbstractServiceNameMapping.parseServices(providedBy);
     }
 
-    /**
-     * Get the latest mapping result from remote center and register listener at the same time to get notified once mapping changes.
-     *
-     * @param listener listener that will be notified on mapping change
-     * @return the latest mapping result from remote center
-     */
     Set<String> getAndListen(URL registryURL, URL subscribedURL, MappingListener listener);
 
     MappingListener stopListen(URL subscribeURL, MappingListener listener);

@@ -136,7 +136,7 @@ public abstract class AbstractServiceConfig extends AbstractInterfaceConfig {
     private String preferSerialization; // Default: fastjson2, hessian2
 
     /**
-     * Weather the service is export asynchronously
+     * Weather the service is export asynchronously 异步暴露服务
      * @deprecated
      * @see ModuleConfig#exportAsync
      */
@@ -145,6 +145,7 @@ public abstract class AbstractServiceConfig extends AbstractInterfaceConfig {
 
     /**
      * used for thread pool isolation between services
+     * 服务间线程池隔离
      */
     private Executor executor;
 

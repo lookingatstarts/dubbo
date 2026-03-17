@@ -20,6 +20,9 @@ import org.apache.dubbo.rpc.model.ScopeModel;
 
 import java.util.concurrent.Future;
 
+/**
+ * 部署器
+ */
 public interface Deployer<E extends ScopeModel> {
 
     /**
@@ -29,7 +32,6 @@ public interface Deployer<E extends ScopeModel> {
 
     /**
      * Starts the component.
-     * @return
      */
     Future start() throws IllegalStateException;
 
@@ -85,6 +87,9 @@ public interface Deployer<E extends ScopeModel> {
      */
     DeployState getState();
 
+    /**
+     * 监听器
+     */
     void addDeployListener(DeployListener<E> listener);
 
     void removeDeployListener(DeployListener<E> listener);

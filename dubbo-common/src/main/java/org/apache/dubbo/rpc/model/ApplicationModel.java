@@ -52,25 +52,30 @@ import java.util.concurrent.locks.Lock;
  */
 public class ApplicationModel extends ScopeModel {
     protected static final Logger LOGGER = LoggerFactory.getLogger(ApplicationModel.class);
+
     public static final String NAME = "ApplicationModel";
-    private final List<ModuleModel> moduleModels = new CopyOnWriteArrayList<>();
-    private final List<ModuleModel> pubModuleModels = new CopyOnWriteArrayList<>();
+    /**
+     * 部署器
+     */
+    private volatile ApplicationDeployer deployer;
     private volatile Environment environment;
     private volatile ConfigManager configManager;
     private volatile ServiceRepository serviceRepository;
-    private volatile ApplicationDeployer deployer;
-
+    /**
+     * ModuleModel
+     */
+    private final List<ModuleModel> moduleModels = new CopyOnWriteArrayList<>();
+    private final List<ModuleModel> pubModuleModels = new CopyOnWriteArrayList<>();
     private final FrameworkModel frameworkModel;
-
     private final ModuleModel internalModule;
-
     private volatile ModuleModel defaultModule;
-
-    // internal module index is 0, default module index is 1
+    /**
+     * internal module index is 0, default module index is 1
+     * module
+     */
     private final AtomicInteger moduleIndex = new AtomicInteger(0);
 
     // --------- static methods ----------//
-
     public static ApplicationModel ofNullable(ApplicationModel applicationModel) {
         if (applicationModel != null) {
             return applicationModel;
@@ -80,19 +85,19 @@ public class ApplicationModel extends ScopeModel {
     }
 
     /**
-     * During destroying the default FrameworkModel, the FrameworkModel.defaultModel() or ApplicationModel.defaultModel()
-     * will return a broken model, maybe cause unpredictable problem.
-     * Recommendation: Avoid using the default model as much as possible.
+     * During destroying(销毁) the default FrameworkModel,
+     * the FrameworkModel.defaultModel() or ApplicationModel.defaultModel()
+     * will return a broken(破坏的) model, maybe cause unpredictable(不可预测的) problem.
+     * Recommendation: Avoid(避免) using the default model as much as possible.
      *
      * @return the global default ApplicationModel
      */
     public static ApplicationModel defaultModel() {
-        // should get from default FrameworkModel, avoid out of sync
+        // should get from default FrameworkModel, avoid out of sync(避免不同步)
         return FrameworkModel.defaultModel().defaultApplication();
     }
 
     // ------------- instance methods ---------------//
-
     protected ApplicationModel(FrameworkModel frameworkModel) {
         this(frameworkModel, false);
     }
@@ -107,26 +112,21 @@ public class ApplicationModel extends ScopeModel {
                 LOGGER.info(getDesc() + " is created");
             }
             initialize();
-
             this.internalModule = new ModuleModel(this, true);
             this.serviceRepository = new ServiceRepository(this);
-
             ExtensionLoader<ApplicationInitListener> extensionLoader =
                     this.getExtensionLoader(ApplicationInitListener.class);
             Set<String> listenerNames = extensionLoader.getSupportedExtensions();
             for (String listenerName : listenerNames) {
                 extensionLoader.getExtension(listenerName).init();
             }
-
             initApplicationExts();
-
             ExtensionLoader<ScopeModelInitializer> initializerExtensionLoader =
                     this.getExtensionLoader(ScopeModelInitializer.class);
             Set<ScopeModelInitializer> initializers = initializerExtensionLoader.getSupportedExtensionInstances();
             for (ScopeModelInitializer initializer : initializers) {
                 initializer.initializeApplicationModel(this);
             }
-
             Assert.notNull(getApplicationServiceRepository(), "ApplicationServiceRepository can not be null");
             Assert.notNull(getApplicationConfigManager(), "ApplicationConfigManager can not be null");
             Assert.assertTrue(
@@ -171,7 +171,6 @@ public class ApplicationModel extends ScopeModel {
             if (deployer != null) {
                 deployer.postDestroy();
             }
-
             // 7. destroy other resources (e.g. ZookeeperTransporter )
             notifyDestroy();
 
@@ -206,16 +205,19 @@ public class ApplicationModel extends ScopeModel {
     @Override
     public Environment modelEnvironment() {
         if (environment == null) {
-            environment =
-                    (Environment) this.getExtensionLoader(ApplicationExt.class).getExtension(Environment.NAME);
+            environment = (Environment) this.getExtensionLoader(ApplicationExt.class).getExtension(Environment.NAME);
         }
         return environment;
     }
 
+    /**
+     * 配置类管理器
+     */
     public ConfigManager getApplicationConfigManager() {
         if (configManager == null) {
             configManager = (ConfigManager)
-                    this.getExtensionLoader(ApplicationExt.class).getExtension(ConfigManager.NAME);
+                    this.getExtensionLoader(ApplicationExt.class)
+                            .getExtension(ConfigManager.NAME);
         }
         return configManager;
     }
@@ -241,9 +243,9 @@ public class ApplicationModel extends ScopeModel {
     }
 
     public String tryGetApplicationName() {
-        Optional<ApplicationConfig> appCfgOptional =
-                getApplicationConfigManager().getApplication();
-        return appCfgOptional.isPresent() ? appCfgOptional.get().getName() : null;
+          return getApplicationConfigManager().getApplication()
+                  .map(ApplicationConfig::getName)
+                  .orElse(null);
     }
 
     void addModule(ModuleModel moduleModel, boolean isInternal) {

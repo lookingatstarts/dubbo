@@ -18,6 +18,7 @@ package org.apache.dubbo.common.config.configcenter;
 
 /**
  * Hold content and version information
+ * 配置项值及其md5值(版本号)
  */
 public class ConfigItem {
 
@@ -27,6 +28,7 @@ public class ConfigItem {
     private String content;
     /**
      * version information corresponding to the current configure item.
+     * content进过MD5之后
      */
     private Object ticket;
 

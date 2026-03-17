@@ -23,14 +23,17 @@ import com.alibaba.nacos.api.exception.NacosException;
 import static org.apache.dubbo.common.utils.StringUtils.HYPHEN_CHAR;
 import static org.apache.dubbo.common.utils.StringUtils.SLASH_CHAR;
 
+/**
+ * nacos不支持& / 字符
+ */
 public class NacosConfigServiceWrapper {
 
     private static final String INNERCLASS_SYMBOL = "$";
-
     private static final String INNERCLASS_COMPATIBLE_SYMBOL = "___";
-
     private static final long DEFAULT_TIMEOUT = 3000L;
-
+    /**
+     * nacos config客户端
+     */
     private final ConfigService configService;
 
     public NacosConfigServiceWrapper(ConfigService configService) {

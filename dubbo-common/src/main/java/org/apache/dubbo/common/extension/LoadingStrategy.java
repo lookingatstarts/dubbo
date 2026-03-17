@@ -18,10 +18,19 @@ package org.apache.dubbo.common.extension;
 
 import org.apache.dubbo.common.lang.Prioritized;
 
+/**
+ * ExtensionLoader加载目录，让目录有优先级
+ */
 public interface LoadingStrategy extends Prioritized {
 
+    /**
+     * 加载的目录
+     */
     String directory();
 
+    /**
+     *优选使用加载ExtensionLoader的类加载器
+     */
     default boolean preferExtensionClassLoader() {
         return false;
     }
@@ -57,8 +66,10 @@ public interface LoadingStrategy extends Prioritized {
 
     /**
      * To restrict some class that should load from Dubbo's ClassLoader.
+     * 用于限制一些类应该由dubbo的类加载器去加载
      * For example, we can restrict the class declaration in `org.apache.dubbo` package should
      * be loaded from Dubbo's ClassLoader and users cannot declare these classes.
+     * 比如：org.apache.dubbo包下的类应该由dubbo的类加载器加载，用户不能定义这些类
      *
      * @return class packages should load
      * @since 3.0.4
@@ -69,7 +80,7 @@ public interface LoadingStrategy extends Prioritized {
 
     /**
      * Indicates current {@link LoadingStrategy} supports overriding other lower prioritized instances or not.
-     *
+     * 是否可以被优先级高的策略改写
      * @return if supports, return <code>true</code>, or <code>false</code>
      * @since 2.7.7
      */

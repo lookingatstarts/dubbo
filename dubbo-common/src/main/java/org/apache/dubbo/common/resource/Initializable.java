@@ -19,6 +19,7 @@ package org.apache.dubbo.common.resource;
 import org.apache.dubbo.common.extension.ExtensionAccessor;
 
 /**
+ * 初始化
  * An interface for Initializing resources
  */
 public interface Initializable {

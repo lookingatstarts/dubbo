@@ -224,12 +224,14 @@ public class URLParam {
         }
     }
 
+    /**
+     * 设置方法级别的参数
+     */
     public static Map<String, Map<String, String>> initMethodParameters(Map<String, String> parameters) {
         Map<String, Map<String, String>> methodParameters = new HashMap<>();
         if (parameters == null) {
             return methodParameters;
         }
-
         String methodsString = parameters.get(METHODS_KEY);
         if (StringUtils.isNotEmpty(methodsString)) {
             String[] methods = methodsString.split(",");

@@ -36,20 +36,16 @@ public final class DefaultTypeBuilder {
         if (className == null) {
             className = clazz.getName();
         }
-
-        // Try to get a cached definition
         TypeDefinition td = typeCache.get(className);
         if (td != null) {
             return td;
         }
         td = new TypeDefinition(className);
         typeCache.put(className, td);
-
         // Primitive type
         if (!JaketConfigurationUtils.needAnalyzing(clazz)) {
             return td;
         }
-
         // Custom type
         List<Field> fields = ClassUtils.getNonStaticFields(clazz);
         for (Field field : fields) {
@@ -59,7 +55,6 @@ public final class DefaultTypeBuilder {
             TypeDefinition fieldTd = TypeDefinitionBuilder.build(fieldType, fieldClass, typeCache);
             td.getProperties().put(fieldName, fieldTd.getType());
         }
-
         return td;
     }
 

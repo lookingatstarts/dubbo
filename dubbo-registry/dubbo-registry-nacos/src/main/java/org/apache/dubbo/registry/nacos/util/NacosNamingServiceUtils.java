@@ -55,9 +55,7 @@ public class NacosNamingServiceUtils {
 
     /**
      * Convert the {@link ServiceInstance} to {@link Instance}
-     *
-     * @param serviceInstance {@link ServiceInstance}
-     * @return non-null
+     * 转换成Nacos中的实例结构
      * @since 2.7.5
      */
     public static Instance toInstance(ServiceInstance serviceInstance) {

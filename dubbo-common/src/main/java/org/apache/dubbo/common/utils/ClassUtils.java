@@ -51,7 +51,7 @@ import static org.apache.dubbo.common.utils.StringUtils.isEmpty;
 
 public class ClassUtils {
     /**
-     * Suffix for array class names: "[]"
+     * 数组类型名称前缀
      */
     public static final String ARRAY_SUFFIX = "[]";
     /**
@@ -97,11 +97,13 @@ public class ClassUtils {
     /**
      * Map with primitive type name as key and corresponding primitive type as
      * value, for example: "int" -> "int.class".
+     * Map<基础类型名称，基础类型>
      */
     private static final Map<String, Class<?>> PRIMITIVE_TYPE_NAME_MAP = new HashMap<>(32);
     /**
      * Map with primitive wrapper type as key and corresponding primitive type
      * as value, for example: Integer.class -> int.class.
+     * 包装类型-基础类型
      */
     private static final Map<Class<?>, Class<?>> PRIMITIVE_WRAPPER_TYPE_MAP = new HashMap<>(16);
 
@@ -155,12 +157,6 @@ public class ClassUtils {
         return caller.getClassLoader();
     }
 
-    /**
-     * get class loader
-     *
-     * @param clazz
-     * @return class loader
-     */
     public static ClassLoader getClassLoader(Class<?> clazz) {
         ClassLoader cl = null;
         if (!clazz.getName().startsWith("org.apache.dubbo")) {
@@ -168,24 +164,23 @@ public class ClassUtils {
         }
         if (cl == null) {
             try {
+                // 使用线程上下文类加载器
                 cl = Thread.currentThread().getContextClassLoader();
             } catch (Exception ignored) {
-                // Cannot access thread context ClassLoader - falling back to system class loader...
             }
             if (cl == null) {
                 // No thread context class loader -> use class loader of this class.
                 cl = clazz.getClassLoader();
-                if (cl == null) {
+                if (cl == null) { // 为null说明clazz是bootstrap类加载器加载的
                     // getClassLoader() returning null indicates the bootstrap ClassLoader
                     try {
+                        // 使用application类加载器
                         cl = ClassLoader.getSystemClassLoader();
                     } catch (Exception ignored) {
-                        // Cannot access system ClassLoader - oh well, maybe the caller can live with null...
                     }
                 }
             }
         }
-
         return cl;
     }
 
@@ -242,19 +237,17 @@ public class ClassUtils {
      * @see Class#forName(String, boolean, ClassLoader)
      */
     public static Class<?> forName(String name, ClassLoader classLoader) throws ClassNotFoundException, LinkageError {
-
+        // 基础类型
         Class<?> clazz = resolvePrimitiveClassName(name);
         if (clazz != null) {
             return clazz;
         }
-
-        // "java.lang.String[]" style arrays
+        // "java.lang.String[]" style arrays 数组类型
         if (name.endsWith(ARRAY_SUFFIX)) {
             String elementClassName = name.substring(0, name.length() - ARRAY_SUFFIX.length());
             Class<?> elementClass = forName(elementClassName, classLoader);
             return Array.newInstance(elementClass, 0).getClass();
         }
-
         // "[Ljava.lang.String;" style arrays
         int internalArrayMarker = name.indexOf(INTERNAL_ARRAY_PREFIX);
         if (internalArrayMarker != -1 && name.endsWith(";")) {
@@ -267,11 +260,11 @@ public class ClassUtils {
             Class<?> elementClass = forName(elementClassName, classLoader);
             return Array.newInstance(elementClass, 0).getClass();
         }
-
         ClassLoader classLoaderToUse = classLoader;
         if (classLoaderToUse == null) {
             classLoaderToUse = getClassLoader();
         }
+        // 加载类
         return classLoaderToUse.loadClass(name);
     }
 
@@ -293,7 +286,7 @@ public class ClassUtils {
         // SHOULD sit in a package, so a length check is worthwhile.
         if (name != null && name.length() <= 8) {
             // Could be a primitive - likely.
-            result = (Class<?>) PRIMITIVE_TYPE_NAME_MAP.get(name);
+            result = PRIMITIVE_TYPE_NAME_MAP.get(name);
         }
         return result;
     }
@@ -352,15 +345,14 @@ public class ClassUtils {
         if (isEmpty(value)) {
             return null;
         }
+        // 基础类型转包装类型
         Class<?> wrapperType = WRAPPER_PRIMITIVE_TYPE_MAP.getOrDefault(type, type);
-        Object result = null;
         try {
-            result =
-                    frameworkModel.getBeanFactory().getBean(ConverterUtil.class).convertIfPossible(value, wrapperType);
-        } catch (Exception e) {
-            // ignore exception
+            return frameworkModel.getBeanFactory()
+                    .getBean(ConverterUtil.class).convertIfPossible(value, wrapperType);
+        } catch (Exception ignore) {
+            return null;
         }
-        return result;
     }
 
     /**
@@ -386,7 +378,6 @@ public class ClassUtils {
      * @since 2.7.6
      */
     public static Set<Class<?>> getAllSuperClasses(Class<?> type, Predicate<Class<?>>... classFilters) {
-
         Set<Class<?>> allSuperClasses = new LinkedHashSet<>();
 
         Class<?> superClass = type.getSuperclass();
@@ -487,7 +478,7 @@ public class ClassUtils {
     public static boolean isPresent(String className, ClassLoader classLoader) {
         try {
             forName(className, classLoader);
-        } catch (Exception ignored) { // Ignored
+        } catch (Exception ignored) {
             return false;
         }
         return true;

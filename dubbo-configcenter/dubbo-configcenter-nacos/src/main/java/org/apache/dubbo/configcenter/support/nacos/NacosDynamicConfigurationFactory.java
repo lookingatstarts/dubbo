@@ -29,7 +29,7 @@ import com.alibaba.nacos.api.PropertyKeyConst;
  */
 public class NacosDynamicConfigurationFactory extends AbstractDynamicConfigurationFactory {
 
-    private ApplicationModel applicationModel;
+    private final ApplicationModel applicationModel;
 
     public NacosDynamicConfigurationFactory(ApplicationModel applicationModel) {
         this.applicationModel = applicationModel;
@@ -40,6 +40,7 @@ public class NacosDynamicConfigurationFactory extends AbstractDynamicConfigurati
         URL nacosURL = url;
         if (CommonConstants.DUBBO.equals(url.getParameter(PropertyKeyConst.NAMESPACE))) {
             // Nacos use empty string as default namespace, replace default namespace "dubbo" to ""
+            // nacos使用空串代表默认namespace
             nacosURL = url.removeParameter(PropertyKeyConst.NAMESPACE);
         }
         return new NacosDynamicConfiguration(nacosURL, applicationModel);

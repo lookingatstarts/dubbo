@@ -33,7 +33,7 @@ import org.apache.dubbo.common.extension.SPI;
 public interface MetadataParamsFilter {
 
     /**
-     * params that need to be sent to metadata center
+     * params that need to be sent to metadata center(元数据中心)
      *
      * @return arrays of keys
      */
@@ -51,7 +51,7 @@ public interface MetadataParamsFilter {
     }
 
     /**
-     * params that need to be sent to registry center
+     * params that need to be sent to registry center(注册中心)
      *
      * @return arrays of keys
      */

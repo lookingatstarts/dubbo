@@ -43,35 +43,66 @@ public class Environment extends LifecycleAdapter implements ApplicationExt {
 
     public static final String NAME = "environment";
 
-    // dubbo properties in classpath
+    /**
+     * classpath下的dubbo.properties配置文件
+     */
     private PropertiesConfiguration propertiesConfiguration;
-
-    // java system props (-D)
+    /**
+     * java系统配置 -D
+     */
     private SystemConfiguration systemConfiguration;
-
-    // java system environment
+    /**
+     * java system environment 环境变量
+     */
     private EnvironmentConfiguration environmentConfiguration;
-
-    // external config, such as config-center global/default config
+    /**
+     * external config, such as config-center global/default config
+     * 外部化全局级别配置，eg: 配置中心、ConfigCenterConfig.getExternalConfiguration
+     */
     private InmemoryConfiguration externalConfiguration;
-
-    // external app config, such as config-center app config
+    /**
+     * external app config, such as config-center app config
+     * 外部化应用级别(application)配置，eg: 配置中心、ConfigCenterConfig.getAppExternalConfiguration
+     */
     private InmemoryConfiguration appExternalConfiguration;
-
-    // local app config , such as Spring Environment/PropertySources/application.properties
+    /**
+     * local app config , such as Spring Environment/PropertySources/application.properties
+     * 本地应用的配置，例如：spring的Environment PropertySources application.properties
+     */
     private InmemoryConfiguration appConfiguration;
-
-    protected CompositeConfiguration globalConfiguration;
-
+    /**
+     * systemConfiguration -> Map
+     * environmentConfiguration -> Map
+     * appExternalConfiguration -> Map
+     * appConfiguration ->  Map
+     * propertiesConfiguration -> Map
+     */
     protected List<Map<String, String>> globalConfigurationMaps;
-
+    /**
+     * 等于 systemConfiguration +
+     * environmentConfiguration +
+     * appExternalConfiguration +
+     * appConfiguration +
+     * propertiesConfiguration
+     */
+    protected CompositeConfiguration globalConfiguration;
+    /**
+     * 等于 defaultDynamicConfiguration + globalConfiguration
+     */
     private CompositeConfiguration defaultDynamicGlobalConfiguration;
-
+    /**
+     * 默认的动态配置：Nacos/apollo 这种配置中心
+     * 启动配置中心ConfigCenter后设置
+     */
     private DynamicConfiguration defaultDynamicConfiguration;
-
+    /**
+     * 本地迁移规则
+     */
     private String localMigrationRule;
-
     private final AtomicBoolean initialized = new AtomicBoolean(false);
+    /**
+     * 所属的范围ScopeModel：可能为application/module
+     */
     private final ScopeModel scopeModel;
 
     public Environment(ScopeModel scopeModel) {
@@ -87,7 +118,6 @@ public class Environment extends LifecycleAdapter implements ApplicationExt {
             this.externalConfiguration = new InmemoryConfiguration("ExternalConfig");
             this.appExternalConfiguration = new InmemoryConfiguration("AppExternalConfig");
             this.appConfiguration = new InmemoryConfiguration("AppConfig");
-
             loadMigrationRule();
         }
     }
@@ -97,13 +127,16 @@ public class Environment extends LifecycleAdapter implements ApplicationExt {
      */
     @Deprecated
     private void loadMigrationRule() {
+        // dubbo.migration-file.enable = false
         if (Boolean.parseBoolean(SystemPropertyConfigUtils.getSystemProperty(
                 CommonConstants.DubboProperty.DUBBO_MIGRATION_FILE_ENABLE, "false"))) {
+            // dubbo.migration.file配置目录
             String path =
                     SystemPropertyConfigUtils.getSystemProperty(CommonConstants.DubboProperty.DUBBO_MIGRATION_KEY);
             if (StringUtils.isEmpty(path)) {
                 path = System.getenv(CommonConstants.DubboProperty.DUBBO_MIGRATION_KEY);
                 if (StringUtils.isEmpty(path)) {
+                    // dubbo-migration.yaml
                     path = CommonConstants.DEFAULT_DUBBO_MIGRATION_FILE;
                 }
             }
@@ -184,19 +217,22 @@ public class Environment extends LifecycleAdapter implements ApplicationExt {
      * @return
      */
     public Configuration getPrefixedConfiguration(AbstractConfig config, String prefix) {
-
         // The sequence would be: SystemConfiguration -> EnvironmentConfiguration -> AppExternalConfiguration ->
         // ExternalConfiguration  -> AppConfiguration -> AbstractConfig -> PropertiesConfiguration
         Configuration instanceConfiguration = new ConfigConfigurationAdapter(config, prefix);
         CompositeConfiguration compositeConfiguration = new CompositeConfiguration();
+        // 系统/环境配置
         compositeConfiguration.addConfiguration(systemConfiguration);
         compositeConfiguration.addConfiguration(environmentConfiguration);
+        // 外部化配置
         compositeConfiguration.addConfiguration(appExternalConfiguration);
         compositeConfiguration.addConfiguration(externalConfiguration);
+        // 应用服务内部配置
         compositeConfiguration.addConfiguration(appConfiguration);
+        // 通过api方式设置的配置：XXXServiceConfig ReferenceConfig
         compositeConfiguration.addConfiguration(instanceConfiguration);
+        // dubbo.properties文件配置
         compositeConfiguration.addConfiguration(propertiesConfiguration);
-
         return new PrefixedConfiguration(compositeConfiguration, prefix);
     }
 
@@ -222,21 +258,19 @@ public class Environment extends LifecycleAdapter implements ApplicationExt {
 
     /**
      * Get configuration map list for target instance
+     * 优先级为：SystemConfiguration -> EnvironmentConfiguration
+     *          -> AppExternalConfiguration -> externalConfiguration
+     *              -> AppConfiguration -> AbstractConfig -> PropertiesConfiguration
      *
-     * @param config
-     * @param prefix
-     * @return
      */
     public List<Map<String, String>> getConfigurationMaps(AbstractConfig config, String prefix) {
-        // The sequence would be: SystemConfiguration -> EnvironmentConfiguration -> AppExternalConfiguration ->
-        // ExternalConfiguration  -> AppConfiguration -> AbstractConfig -> PropertiesConfiguration
-
         List<Map<String, String>> maps = new ArrayList<>();
         maps.add(systemConfiguration.getProperties());
         maps.add(environmentConfiguration.getProperties());
         maps.add(appExternalConfiguration.getProperties());
         maps.add(externalConfiguration.getProperties());
         maps.add(appConfiguration.getProperties());
+        // 追加AbstractConfig本身的配置
         if (config != null) {
             ConfigConfigurationAdapter configurationAdapter = new ConfigConfigurationAdapter(config, prefix);
             maps.add(configurationAdapter.getProperties());
@@ -247,8 +281,6 @@ public class Environment extends LifecycleAdapter implements ApplicationExt {
 
     /**
      * Get global configuration as map list
-     *
-     * @return
      */
     public List<Map<String, String>> getConfigurationMaps() {
         if (globalConfigurationMaps == null) {
@@ -297,6 +329,9 @@ public class Environment extends LifecycleAdapter implements ApplicationExt {
         return ConfigUtils.replaceProperty(str, getConfiguration());
     }
 
+    /**
+     * dubbo.properties文件内容
+     */
     public PropertiesConfiguration getPropertiesConfiguration() {
         return propertiesConfiguration;
     }
@@ -346,6 +381,7 @@ public class Environment extends LifecycleAdapter implements ApplicationExt {
                 return getConfiguration();
             }
             defaultDynamicGlobalConfiguration = new CompositeConfiguration();
+            // 动态配置优先级最高
             defaultDynamicGlobalConfiguration.addConfiguration(defaultDynamicConfiguration);
             defaultDynamicGlobalConfiguration.addConfiguration(getConfiguration());
         }

@@ -22,7 +22,7 @@ import java.util.Map;
 
 /**
  * This is a builder for build {@link MetadataReportConfig}.
- *
+ * MetadataReportConfig的建造者
  * @since 2.7
  */
 public class MetadataReportBuilder extends AbstractBuilder<MetadataReportConfig, MetadataReportBuilder> {
@@ -31,7 +31,6 @@ public class MetadataReportBuilder extends AbstractBuilder<MetadataReportConfig,
      * Register center address
      */
     private String address;
-
     /**
      * Username to login register center
      */
@@ -145,7 +144,6 @@ public class MetadataReportBuilder extends AbstractBuilder<MetadataReportConfig,
     public MetadataReportConfig build() {
         MetadataReportConfig metadataReport = new MetadataReportConfig();
         super.build(metadataReport);
-
         metadataReport.setAddress(address);
         metadataReport.setUsername(username);
         metadataReport.setPassword(password);
@@ -157,7 +155,6 @@ public class MetadataReportBuilder extends AbstractBuilder<MetadataReportConfig,
         metadataReport.setCycleReport(cycleReport);
         metadataReport.setSyncReport(syncReport);
         metadataReport.setCheck(check);
-
         return metadataReport;
     }
 

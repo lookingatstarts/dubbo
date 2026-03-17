@@ -36,7 +36,6 @@ public enum RegisterTypeEnum {
      * (Delay publish when starting. Prevent service from being invoked before all services are started)
      */
     AUTO_REGISTER_BY_DEPLOYER,
-
     /**
      * Auto register. Will be registered when one service is exported.
      */

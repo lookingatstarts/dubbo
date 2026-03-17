@@ -43,11 +43,17 @@ import static org.apache.dubbo.common.constants.LoggerCodeConstants.PROXY_ERROR_
  */
 public abstract class AbstractProxyInvoker<T> implements Invoker<T> {
     ErrorTypeAwareLogger logger = LoggerFactory.getErrorTypeAwareLogger(AbstractProxyInvoker.class);
-
+    /**
+     * 被代理的对象
+     */
     private final T proxy;
-
+    /**
+     * 服务接口
+     */
     private final Class<T> type;
-
+    /**
+     * 注册的url
+     */
     private final URL url;
 
     public AbstractProxyInvoker(T proxy, Class<T> type, URL url) {
@@ -83,10 +89,14 @@ public abstract class AbstractProxyInvoker<T> implements Invoker<T> {
     @Override
     public void destroy() {}
 
+    /**
+     * 模版方法
+     */
     @Override
     public Result invoke(Invocation invocation) throws RpcException {
         ProfilerEntry originEntry = null;
         try {
+            // 性能分析
             if (ProfilerSwitch.isEnableSimpleProfiler()) {
                 Object fromInvocation = invocation.get(Profiler.PROFILER_KEY);
                 if (fromInvocation instanceof ProfilerEntry) {
@@ -96,10 +106,9 @@ public abstract class AbstractProxyInvoker<T> implements Invoker<T> {
                     originEntry = Profiler.setToBizProfiler(profiler);
                 }
             }
-
-            Object value = doInvoke(
-                    proxy, invocation.getMethodName(), invocation.getParameterTypes(), invocation.getArguments());
-
+            // 执行调用
+            Object value = doInvoke(proxy, invocation.getMethodName(), invocation.getParameterTypes(), invocation.getArguments());
+            // todo
             CompletableFuture<Object> future = wrapWithFuture(value, invocation);
             CompletableFuture<AppResponse> appResponseFuture = future.handle((obj, t) -> {
                 AppResponse result = new AppResponse(invocation);
@@ -114,6 +123,7 @@ public abstract class AbstractProxyInvoker<T> implements Invoker<T> {
                 }
                 return result;
             });
+            // 返回结果
             return new AsyncRpcResult(appResponseFuture, invocation);
         } catch (InvocationTargetException e) {
             if (RpcContext.getServiceContext().isAsyncStarted()
@@ -132,6 +142,7 @@ public abstract class AbstractProxyInvoker<T> implements Invoker<T> {
                             + ", cause: " + e.getMessage(),
                     e);
         } finally {
+            // 性能分析相关
             if (ProfilerSwitch.isEnableSimpleProfiler()) {
                 Object fromInvocation = invocation.get(Profiler.PROFILER_KEY);
                 if (fromInvocation instanceof ProfilerEntry) {
@@ -146,6 +157,9 @@ public abstract class AbstractProxyInvoker<T> implements Invoker<T> {
         }
     }
 
+    /**
+     * todo
+     */
     private CompletableFuture<Object> wrapWithFuture(Object value, Invocation invocation) {
         if (value instanceof CompletableFuture) {
             invocation.put(PROVIDER_ASYNC_KEY, Boolean.TRUE);
@@ -157,6 +171,9 @@ public abstract class AbstractProxyInvoker<T> implements Invoker<T> {
         return CompletableFuture.completedFuture(value);
     }
 
+    /**
+     * 留给子类去实现
+     */
     protected abstract Object doInvoke(T proxy, String methodName, Class<?>[] parameterTypes, Object[] arguments)
             throws Throwable;
 

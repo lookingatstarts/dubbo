@@ -18,6 +18,9 @@ package org.apache.dubbo.metadata;
 
 import java.util.Set;
 
+/**
+ * interface-app映射关系发生变化时间
+ */
 public class MappingChangedEvent {
 
     private final String serviceKey;

@@ -24,6 +24,7 @@ import java.util.Map;
 
 /**
  * This class receives an {@link AbstractConfig} and exposes its attributes through {@link Configuration}
+ * 适配器：适配支持前缀
  */
 public class ConfigConfigurationAdapter implements Configuration {
 

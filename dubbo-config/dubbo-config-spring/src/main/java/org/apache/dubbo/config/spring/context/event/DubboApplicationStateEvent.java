@@ -27,7 +27,6 @@ import org.springframework.context.ApplicationEvent;
 public class DubboApplicationStateEvent extends ApplicationEvent {
 
     private final DeployState state;
-
     private Throwable cause;
 
     public DubboApplicationStateEvent(ApplicationModel applicationModel, DeployState state) {

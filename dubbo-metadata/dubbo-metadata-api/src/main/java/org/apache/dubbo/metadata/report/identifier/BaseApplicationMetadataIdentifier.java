@@ -24,6 +24,7 @@ import static org.apache.dubbo.metadata.MetadataConstants.DEFAULT_PATH_TAG;
  * 2019-08-09
  */
 public class BaseApplicationMetadataIdentifier {
+
     protected String application;
 
     protected String getUniqueKey(KeyTypeEnum keyType, String... params) {

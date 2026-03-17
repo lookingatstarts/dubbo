@@ -95,25 +95,57 @@ public abstract class AbstractRegistry implements Registry {
     // Default interval in millisecond for saving properties to local cache file
     private static final long DEFAULT_INTERVAL_SAVE_PROPERTIES = 500L;
 
-    // Log output
     protected final ErrorTypeAwareLogger logger = LoggerFactory.getErrorTypeAwareLogger(getClass());
 
-    // Local disk cache, where the special key value.registries records the list of registry centers, and the others are
-    // the list of notified service providers
+    /**
+     * Local disk cache, where the special key value.
+     * registries records the list of registry centers,
+     * and the others are the list of notified service providers
+     * 由file加载得来
+     */
     private final Properties properties = new Properties();
-    // File cache timing writing
+    /**
+     * File cache timing writing
+     * 存储文件的线程池
+     */
     private final ScheduledExecutorService registryCacheExecutor;
+    /**
+     * 保存properties使用的乐观锁
+     */
     private final AtomicLong lastCacheChanged = new AtomicLong();
     private final AtomicInteger savePropertiesRetryTimes = new AtomicInteger();
+    /**
+     * 注册的url
+     */
     private final Set<URL> registered = new ConcurrentHashSet<>();
+    /**
+     * 订阅的url
+     */
     private final ConcurrentMap<URL, Set<NotifyListener>> subscribed = new ConcurrentHashMap<>();
+    /**
+     * Map<URL,Map<类别category,List<URL></>>>
+     */
     private final ConcurrentMap<URL, Map<String, List<URL>>> notified = new ConcurrentHashMap<>();
-    // Is it synchronized to save the file
+    /**
+     * Is it synchronized to save the file
+     * 是否同步存储本地文件
+     */
     private boolean syncSaveFile;
+    /**
+     * 注册中心的url
+     */
     private URL registryUrl;
-    // Local disk cache file
+    /**
+     * Local disk cache file
+     */
     private File file;
+    /**
+     * 是否缓存数据到本地磁盘
+     */
     private final boolean localCacheEnabled;
+    /**
+     * 注册中心管理器
+     */
     protected RegistryManager registryManager;
     protected ApplicationModel applicationModel;
 
@@ -128,29 +160,21 @@ public abstract class AbstractRegistry implements Registry {
                 .getBean(FrameworkExecutorRepository.class)
                 .getSharedScheduledExecutor();
         if (localCacheEnabled) {
-            // Start file save timer
             syncSaveFile = url.getParameter(REGISTRY_FILESAVE_SYNC_KEY, false);
-
+            // user-home/.dubbo/dubbo-registry-{application}-{address}.cache
             String defaultFilename = SystemPropertyConfigUtils.getSystemProperty(USER_HOME) + DUBBO_REGISTRY
                     + url.getApplication() + "-" + url.getAddress().replaceAll(":", "-") + CACHE;
-
             String filename = url.getParameter(FILE_KEY, defaultFilename);
             File file = null;
-
             if (ConfigUtils.isNotEmpty(filename)) {
                 file = new File(filename);
-                if (!file.exists()
-                        && file.getParentFile() != null
-                        && !file.getParentFile().exists()) {
+                if (!file.exists() && file.getParentFile() != null && !file.getParentFile().exists()) {
                     if (!file.getParentFile().mkdirs()) {
-
                         IllegalArgumentException illegalArgumentException =
                                 new IllegalArgumentException("Invalid registry cache file " + file
                                         + ", cause: Failed to create directory " + file.getParentFile() + "!");
-
                         if (logger != null) {
                             // 1-9 failed to read / save registry cache file.
-
                             logger.error(
                                     REGISTRY_FAILED_READ_WRITE_CACHE_FILE,
                                     "cache directory inaccessible",
@@ -158,16 +182,14 @@ public abstract class AbstractRegistry implements Registry {
                                     "failed to create directory",
                                     illegalArgumentException);
                         }
-
                         throw illegalArgumentException;
                     }
                 }
             }
-
             this.file = file;
-
             // When starting the subscription center,
             // we need to read the local cache file for future Registry fault tolerance processing.
+            // 为了后续容错处理
             loadProperties();
             notify(url.getBackupUrls());
         }
@@ -194,14 +216,23 @@ public abstract class AbstractRegistry implements Registry {
         this.registryUrl = url;
     }
 
+    /**
+     * 注册的url
+     */
     public Set<URL> getRegistered() {
         return Collections.unmodifiableSet(registered);
     }
 
+    /**
+     * 获取订阅表
+     */
     public Map<URL, Set<NotifyListener>> getSubscribed() {
         return Collections.unmodifiableMap(subscribed);
     }
 
+    /**
+     * 已通知的数据
+     */
     public Map<URL, Map<String, List<URL>>> getNotified() {
         return Collections.unmodifiableMap(notified);
     }
@@ -218,6 +249,9 @@ public abstract class AbstractRegistry implements Registry {
         return lastCacheChanged;
     }
 
+    /**
+     * 保存properties
+     */
     public void doSaveProperties(long version) {
         if (version < lastCacheChanged.get()) {
             return;
@@ -232,16 +266,14 @@ public abstract class AbstractRegistry implements Registry {
             if (!lockfile.exists()) {
                 lockfile.createNewFile();
             }
-
             try (RandomAccessFile raf = new RandomAccessFile(lockfile, "rw");
                     FileChannel channel = raf.getChannel()) {
+                // 加锁
                 FileLock lock = channel.tryLock();
                 if (lock == null) {
-
                     IOException ioException = new IOException(
                             "Can not lock the registry cache file " + file.getAbsolutePath() + ", "
                                     + "ignore and retry later, maybe multi java process use the file, please config: dubbo.registry.file=xxx.properties");
-
                     // 1-9 failed to read / save registry cache file.
                     logger.warn(
                             REGISTRY_FAILED_READ_WRITE_CACHE_FILE,
@@ -249,31 +281,23 @@ public abstract class AbstractRegistry implements Registry {
                             "",
                             "Adjust dubbo.registry.file.",
                             ioException);
-
                     throw ioException;
                 }
-
                 // Save
                 try {
                     if (!file.exists()) {
                         file.createNewFile();
                     }
-
                     Properties tmpProperties;
                     if (syncSaveFile) {
-                        // When syncReport = true, properties.setProperty and properties.store are called from the same
-                        // thread(reportCacheExecutor), so deep copy is not required
                         tmpProperties = properties;
                     } else {
-                        // Using properties.setProperty and properties.store method will cause lock contention
-                        // under multi-threading, so deep copy a new container
                         tmpProperties = new Properties();
                         Set<Map.Entry<Object, Object>> entries = properties.entrySet();
                         for (Map.Entry<Object, Object> entry : entries) {
                             tmpProperties.setProperty((String) entry.getKey(), (String) entry.getValue());
                         }
                     }
-
                     try (FileOutputStream outputFile = new FileOutputStream(file)) {
                         tmpProperties.store(outputFile, "Dubbo Registry Cache");
                     }
@@ -283,7 +307,6 @@ public abstract class AbstractRegistry implements Registry {
             }
         } catch (Throwable e) {
             savePropertiesRetryTimes.incrementAndGet();
-
             if (savePropertiesRetryTimes.get() >= MAX_RETRY_TIMES_SAVE_PROPERTIES) {
                 if (e instanceof OverlappingFileLockException) {
                     // fix #9341, ignore OverlappingFileLockException
@@ -299,11 +322,9 @@ public abstract class AbstractRegistry implements Registry {
                                     + " times, cause: " + e.getMessage(),
                             e);
                 }
-
                 savePropertiesRetryTimes.set(0);
                 return;
             }
-
             if (version < lastCacheChanged.get()) {
                 savePropertiesRetryTimes.set(0);
                 return;
@@ -313,7 +334,6 @@ public abstract class AbstractRegistry implements Registry {
                         DEFAULT_INTERVAL_SAVE_PROPERTIES,
                         TimeUnit.MILLISECONDS);
             }
-
             if (!(e instanceof OverlappingFileLockException)) {
                 logger.warn(
                         REGISTRY_FAILED_READ_WRITE_CACHE_FILE,
@@ -336,6 +356,9 @@ public abstract class AbstractRegistry implements Registry {
         }
     }
 
+    /**
+     * 加载本地文件
+     */
     private void loadProperties() {
         if (file == null || !file.exists()) {
             return;
@@ -364,17 +387,16 @@ public abstract class AbstractRegistry implements Registry {
     public List<URL> getCacheUrls(URL url) {
         Map<String, List<URL>> categoryNotified = notified.get(url);
         if (CollectionUtils.isNotEmptyMap(categoryNotified)) {
-            List<URL> urls = categoryNotified.values().stream()
+            return categoryNotified.values().stream()
                     .flatMap(Collection::stream)
                     .collect(Collectors.toList());
-            return urls;
         }
-
+        // 从properties中获取
         for (Map.Entry<Object, Object> entry : properties.entrySet()) {
             String key = (String) entry.getKey();
             String value = (String) entry.getValue();
             if (StringUtils.isNotEmpty(key)
-                    && key.equals(url.getServiceKey())
+                    && key.equals(url.getServiceKey()) // 服务名称：group/interface:version
                     && (Character.isLetter(key.charAt(0)) || key.charAt(0) == '_')
                     && StringUtils.isNotEmpty(value)) {
                 String[] arr = value.trim().split(URL_SPLIT);
@@ -391,6 +413,7 @@ public abstract class AbstractRegistry implements Registry {
     @Override
     public List<URL> lookup(URL url) {
         List<URL> result = new ArrayList<>();
+
         Map<String, List<URL>> notifiedUrls = getNotified().get(url);
         if (CollectionUtils.isNotEmptyMap(notifiedUrls)) {
             for (List<URL> urls : notifiedUrls.values()) {
@@ -403,7 +426,9 @@ public abstract class AbstractRegistry implements Registry {
         } else {
             final AtomicReference<List<URL>> reference = new AtomicReference<>();
             NotifyListener listener = reference::set;
-            subscribe(url, listener); // Subscribe logic guarantees the first notify to return
+            // 订阅逻辑保证了第一个通知返回 todo
+            // Subscribe logic guarantees the first notify to return
+            subscribe(url, listener);
             List<URL> urls = reference.get();
             if (CollectionUtils.isNotEmpty(urls)) {
                 for (URL u : urls) {
@@ -473,11 +498,12 @@ public abstract class AbstractRegistry implements Registry {
         if (listeners != null) {
             listeners.remove(listener);
         }
-
-        // do not forget remove notified
         notified.remove(url);
     }
 
+    /**
+     * 恢复：利用缓存的内容进行恢复注册和订阅
+     */
     protected void recover() throws Exception {
         // register
         Set<URL> recoverRegistered = new HashSet<>(getRegistered());
@@ -504,18 +530,19 @@ public abstract class AbstractRegistry implements Registry {
         }
     }
 
+    /**
+     * 通知
+     */
     protected void notify(List<URL> urls) {
         if (CollectionUtils.isEmpty(urls)) {
             return;
         }
-
         for (Map.Entry<URL, Set<NotifyListener>> entry : getSubscribed().entrySet()) {
             URL url = entry.getKey();
-
+            // consumer和provider是否匹配
             if (!UrlUtils.isMatch(url, urls.get(0))) {
                 continue;
             }
-
             Set<NotifyListener> listeners = entry.getValue();
             if (listeners != null) {
                 for (NotifyListener listener : listeners) {
@@ -523,12 +550,9 @@ public abstract class AbstractRegistry implements Registry {
                         notify(url, listener, filterEmpty(url, urls));
                     } catch (Throwable t) {
                         // 1-7: Failed to notify registry event.
-                        logger.error(
-                                REGISTRY_FAILED_NOTIFY_EVENT,
-                                "consumer is offline",
-                                "",
-                                "Failed to notify registry event, urls: " + urls + ", cause: " + t.getMessage(),
-                                t);
+                        logger.error(REGISTRY_FAILED_NOTIFY_EVENT,
+                                "consumer is offline", "",
+                                "Failed to notify registry event, urls: " + urls + ", cause: " + t.getMessage(), t);
                     }
                 }
             }
@@ -576,7 +600,6 @@ public abstract class AbstractRegistry implements Registry {
             List<URL> categoryList = entry.getValue();
             categoryNotified.put(category, categoryList);
             listener.notify(categoryList);
-
             // We will update our cache file after each notification.
             // When our Registry has a subscribed failure due to network jitter, we can return at least the existing
             // cache URL.
@@ -675,9 +698,7 @@ public abstract class AbstractRegistry implements Registry {
         if (StringUtils.isEmpty(pattern)) {
             return true;
         }
-
         String[] accepts = COMMA_SPLIT_PATTERN.split(pattern);
-
         Set<String> allow =
                 Arrays.stream(accepts).filter(p -> !p.startsWith("-")).collect(Collectors.toSet());
         Set<String> disAllow = Arrays.stream(accepts)

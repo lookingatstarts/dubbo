@@ -41,22 +41,23 @@ public abstract class AbstractCacheManager<V> implements Disposable {
     protected final ErrorTypeAwareLogger logger = LoggerFactory.getErrorTypeAwareLogger(getClass());
 
     private ScheduledExecutorService executorService;
-
+    /**
+     * 磁盘储存
+     */
     protected FileCacheStore cacheStore;
+    /**
+     * 缓存
+     */
     protected LRUCache<String, V> cache;
 
     protected void init(
-            boolean enableFileCache,
-            String filePath,
-            String fileName,
-            int entrySize,
-            long fileSize,
-            int interval,
+            boolean enableFileCache, String filePath, String fileName,
+            int entrySize, long fileSize, int interval,
             ScheduledExecutorService executorService) {
         this.cache = new LRUCache<>(entrySize);
-
         try {
-            cacheStore = FileCacheStoreFactory.getInstance(filePath, fileName, enableFileCache);
+            // 读取磁盘缓存
+            this.cacheStore = FileCacheStoreFactory.getInstance(filePath, fileName, enableFileCache);
             Map<String, String> properties = cacheStore.loadCache(entrySize);
             if (logger.isDebugEnabled()) {
                 logger.debug("Successfully loaded " + getName() + " cache from file " + fileName + ", entries "
@@ -75,12 +76,10 @@ public abstract class AbstractCacheManager<V> implements Disposable {
             } else {
                 this.executorService = executorService;
             }
-
+            // 10m一次刷新缓存
             this.executorService.scheduleWithFixedDelay(
                     new CacheRefreshTask<>(this.cacheStore, this.cache, this, fileSize),
-                    10,
-                    interval,
-                    TimeUnit.MINUTES);
+                    10, interval, TimeUnit.MINUTES);
         } catch (Exception e) {
             logger.error(COMMON_FAILED_LOAD_MAPPING_CACHE, "", "", "Load mapping from local cache file error ", e);
         }
@@ -112,7 +111,6 @@ public abstract class AbstractCacheManager<V> implements Disposable {
         if (cache.isEmpty()) {
             return Collections.emptyMap();
         }
-
         Map<String, V> copyMap = new HashMap<>();
         cache.lock();
         try {
@@ -174,7 +172,7 @@ public abstract class AbstractCacheManager<V> implements Disposable {
         @Override
         public void run() {
             Map<String, String> properties = new HashMap<>();
-
+            // 加锁备份数据
             cache.lock();
             try {
                 for (Map.Entry<String, V> entry : cache.entrySet()) {
@@ -183,10 +181,10 @@ public abstract class AbstractCacheManager<V> implements Disposable {
             } finally {
                 cache.releaseLock();
             }
-
             if (logger.isDebugEnabled()) {
                 logger.debug("Dumping " + cacheManager.getName() + " caches, latest entries " + properties.size());
             }
+            // 刷新缓存
             cacheStore.refreshCache(properties, DEFAULT_COMMENT, maxFileSize);
         }
     }

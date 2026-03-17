@@ -34,6 +34,7 @@ import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * OrderComparator
+ * 为了兼容老版本的：before after
  */
 public class ActivateComparator implements Comparator<Class<?>> {
 
@@ -49,6 +50,9 @@ public class ActivateComparator implements Comparator<Class<?>> {
         this.extensionDirectors = extensionDirectors;
     }
 
+    /**
+     * 按before  after  order顺序比较
+     */
     @Override
     public int compare(Class o1, Class o2) {
         if (o1 == null && o2 == null) {
@@ -63,32 +67,31 @@ public class ActivateComparator implements Comparator<Class<?>> {
         if (o1.equals(o2)) {
             return 0;
         }
-
+        // 获取spi接口
         Class<?> inf = findSpi(o1);
-
         ActivateInfo a1 = parseActivate(o1);
         ActivateInfo a2 = parseActivate(o2);
-
         if ((a1.applicableToCompare() || a2.applicableToCompare()) && inf != null) {
             if (a1.applicableToCompare()) {
+                // 实现类beanName
                 String n2 = null;
                 for (ExtensionDirector director : extensionDirectors) {
+                    // 获取spi接口的ExtensionLoader
                     ExtensionLoader<?> extensionLoader = director.getExtensionLoader(inf);
                     n2 = extensionLoader.getExtensionName(o2);
                     if (n2 != null) {
                         break;
                     }
                 }
-
+                // o1类上@Activate#before中包含了n2
                 if (a1.isLess(n2)) {
                     return -1;
                 }
-
+                // o1类上@Activate#after中包含了n2
                 if (a1.isMore(n2)) {
                     return 1;
                 }
             }
-
             if (a2.applicableToCompare()) {
                 String n1 = null;
                 for (ExtensionDirector director : extensionDirectors) {
@@ -98,16 +101,13 @@ public class ActivateComparator implements Comparator<Class<?>> {
                         break;
                     }
                 }
-
                 if (a2.isLess(n1)) {
                     return 1;
                 }
-
                 if (a2.isMore(n1)) {
                     return -1;
                 }
             }
-
             return a1.order > a2.order ? 1 : -1;
         }
 
@@ -127,7 +127,6 @@ public class ActivateComparator implements Comparator<Class<?>> {
         if (clazz.getInterfaces().length == 0) {
             return null;
         }
-
         for (Class<?> intf : clazz.getInterfaces()) {
             if (intf.isAnnotationPresent(SPI.class)) {
                 return intf;
@@ -137,7 +136,6 @@ public class ActivateComparator implements Comparator<Class<?>> {
                 return result;
             }
         }
-
         return null;
     }
 
@@ -153,7 +151,7 @@ public class ActivateComparator implements Comparator<Class<?>> {
             info.before = activate.before();
             info.after = activate.after();
             info.order = activate.order();
-        } else if (Dubbo2CompactUtils.isEnabled()
+        } else if (Dubbo2CompactUtils.isEnabled() // 兼融com.alibaba.dubbo.common.extension.Activate
                 && Dubbo2ActivateUtils.isActivateLoaded()
                 && clazz.isAnnotationPresent(Dubbo2ActivateUtils.getActivateClass())) {
             Annotation activate = clazz.getAnnotation(Dubbo2ActivateUtils.getActivateClass());
@@ -167,6 +165,9 @@ public class ActivateComparator implements Comparator<Class<?>> {
         return info;
     }
 
+    /**
+     * 激活的顺序信息
+     */
     private static class ActivateInfo {
         private String[] before;
         private String[] after;

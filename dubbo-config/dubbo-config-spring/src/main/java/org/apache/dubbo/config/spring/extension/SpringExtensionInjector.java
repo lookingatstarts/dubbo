@@ -26,6 +26,9 @@ import java.util.Arrays;
 import org.springframework.beans.factory.ListableBeanFactory;
 import org.springframework.context.ApplicationContext;
 
+/**
+ * spring容器注入
+ */
 public class SpringExtensionInjector implements ExtensionInjector {
 
     private ApplicationContext context;
@@ -52,17 +55,14 @@ public class SpringExtensionInjector implements ExtensionInjector {
             // ignore if spring context is not bound
             return null;
         }
-
         // check @SPI annotation
         if (type.isInterface() && type.isAnnotationPresent(SPI.class)) {
             return null;
         }
-
         T bean = getOptionalBean(context, name, type);
         if (bean != null) {
             return bean;
         }
-
         // logger.warn("No spring extension (bean) named:" + name + ", try to find an extension (bean) of type " +
         // type.getName());
         return null;

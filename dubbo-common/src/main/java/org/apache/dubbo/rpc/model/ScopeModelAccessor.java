@@ -17,6 +17,7 @@
 package org.apache.dubbo.rpc.model;
 
 /**
+ * ScopeModel访问器
  * An accessor for scope model, it can be use in interface default methods to get scope model.
  */
 public interface ScopeModelAccessor {

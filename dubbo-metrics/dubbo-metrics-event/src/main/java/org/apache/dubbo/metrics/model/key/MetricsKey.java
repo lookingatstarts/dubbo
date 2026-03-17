@@ -18,7 +18,6 @@ package org.apache.dubbo.metrics.model.key;
 
 public enum MetricsKey {
     APPLICATION_METRIC_INFO("dubbo.application.info.total", "Total Application Info"),
-
     CONFIGCENTER_METRIC_TOTAL("dubbo.configcenter.total", "Config Changed Total"),
 
     // provider metrics key

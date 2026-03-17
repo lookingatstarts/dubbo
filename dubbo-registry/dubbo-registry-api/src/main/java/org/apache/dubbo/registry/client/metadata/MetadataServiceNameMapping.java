@@ -46,15 +46,23 @@ import static org.apache.dubbo.registry.Constants.CAS_RETRY_WAIT_TIME_KEY;
 import static org.apache.dubbo.registry.Constants.DEFAULT_CAS_RETRY_TIMES;
 import static org.apache.dubbo.registry.Constants.DEFAULT_CAS_RETRY_WAIT_TIME;
 
+/**
+ * 使用Metadata元数据中心作为映射关系的存储
+ */
 public class MetadataServiceNameMapping extends AbstractServiceNameMapping {
 
     private final ErrorTypeAwareLogger logger = LoggerFactory.getErrorTypeAwareLogger(getClass());
 
+    /**
+     * 忽略的接口
+     */
     private static final List<String> IGNORED_SERVICE_INTERFACES =
             Collections.singletonList(MetadataService.class.getName());
-
     private final int casRetryTimes;
     private final int casRetryWaitTime;
+    /**
+     * 缓存元数据中心实例
+     */
     protected MetadataReportInstance metadataReportInstance;
 
     public MetadataServiceNameMapping(ApplicationModel applicationModel) {
@@ -68,17 +76,17 @@ public class MetadataServiceNameMapping extends AbstractServiceNameMapping {
 
     @Override
     public boolean hasValidMetadataCenter() {
-        return !CollectionUtils.isEmpty(
-                applicationModel.getApplicationConfigManager().getMetadataConfigs());
+        return !CollectionUtils.isEmpty(applicationModel.getApplicationConfigManager().getMetadataConfigs());
     }
 
     /**
      * Simply register to all metadata center
+     * 映射到所有配置中心
      */
     @Override
     public boolean map(URL url) {
-        if (CollectionUtils.isEmpty(
-                applicationModel.getApplicationConfigManager().getMetadataConfigs())) {
+        // 没有元数据中心
+        if (CollectionUtils.isEmpty(applicationModel.getApplicationConfigManager().getMetadataConfigs())) {
             logger.warn(
                     COMMON_PROPERTY_TYPE_MISMATCH,
                     "",
@@ -86,59 +94,60 @@ public class MetadataServiceNameMapping extends AbstractServiceNameMapping {
                     "[METADATA_REGISTER] No valid metadata config center found for mapping report.");
             return false;
         }
+        // 不需要映射的接口
         String serviceInterface = url.getServiceInterface();
         if (IGNORED_SERVICE_INTERFACES.contains(serviceInterface)) {
             return true;
         }
-
         boolean result = true;
-        for (Map.Entry<String, MetadataReport> entry :
-                metadataReportInstance.getMetadataReports(true).entrySet()) {
+        // 遍历元数据中心
+        for (Map.Entry<String, MetadataReport> entry : metadataReportInstance.getMetadataReports(true).entrySet()) {
             MetadataReport metadataReport = entry.getValue();
+            // 应用程序名applicationName
             String appName = applicationModel.getApplicationName();
             try {
+                // MetadataReport support directly register service-app mapping
+                // 元数据中心支持直接注册映射关系
                 if (metadataReport.registerServiceAppMapping(serviceInterface, appName, url)) {
-                    // MetadataReport support directly register service-app mapping
                     continue;
                 }
-
                 boolean succeeded = false;
                 int currentRetryTimes = 1;
                 String newConfigContent = appName;
                 do {
-                    ConfigItem configItem = metadataReport.getConfigItem(serviceInterface, DEFAULT_MAPPING_GROUP);
+                    // 查询
+                    ConfigItem configItem = metadataReport
+                            .getConfigItem(serviceInterface, DEFAULT_MAPPING_GROUP);
                     String oldConfigContent = configItem.getContent();
+                    // 之前的值不为空则追加
                     if (StringUtils.isNotEmpty(oldConfigContent)) {
                         String[] oldAppNames = oldConfigContent.split(",");
-                        if (oldAppNames.length > 0) {
-                            for (String oldAppName : oldAppNames) {
-                                if (StringUtils.trim(oldAppName).equals(appName)) {
-                                    succeeded = true;
-                                    break;
-                                }
+                        for (String oldAppName : oldAppNames) {
+                            // 已存在则直接返回，不需要在映射
+                            if (StringUtils.trim(oldAppName).equals(appName)) {
+                                succeeded = true;
+                                break;
                             }
                         }
                         if (succeeded) {
                             break;
                         }
+                        // 追加
                         newConfigContent = oldConfigContent + COMMA_SEPARATOR + appName;
                     }
+                    // 注册接口-应用映射：key：interface  group: mapping
                     succeeded = metadataReport.registerServiceAppMapping(
                             serviceInterface, DEFAULT_MAPPING_GROUP, newConfigContent, configItem.getTicket());
+                    // 睡眠一段时间进行重试
                     if (!succeeded) {
                         int waitTime = ThreadLocalRandom.current().nextInt(casRetryWaitTime);
                         logger.info("Failed to publish service name mapping to metadata center by cas operation. "
-                                + "Times: "
-                                + currentRetryTimes + ". " + "Next retry delay: "
-                                + waitTime + ". " + "Service Interface: "
-                                + serviceInterface + ". " + "Origin Content: "
-                                + oldConfigContent + ". " + "Ticket: "
-                                + configItem.getTicket() + ". " + "Expected Content: "
-                                + newConfigContent);
+                                + "Times: " + currentRetryTimes + ". " + "Next retry delay: "
+                                + waitTime + ". " + "Service Interface: " + serviceInterface + ". " + "Origin Content: "
+                                + oldConfigContent + ". " + "Ticket: " + configItem.getTicket() + ". " + "Expected Content: " + newConfigContent);
                         Thread.sleep(waitTime);
                     }
                 } while (!succeeded && currentRetryTimes++ <= casRetryTimes);
-
                 if (!succeeded) {
                     result = false;
                 }
@@ -148,11 +157,9 @@ public class MetadataServiceNameMapping extends AbstractServiceNameMapping {
                         INTERNAL_ERROR,
                         "unknown error in registry module",
                         "",
-                        "Failed registering mapping to remote." + metadataReport,
-                        e);
+                        "Failed registering mapping to remote." + metadataReport, e);
             }
         }
-
         return result;
     }
 
@@ -170,13 +177,14 @@ public class MetadataServiceNameMapping extends AbstractServiceNameMapping {
     @Override
     public Set<String> getAndListen(URL url, MappingListener mappingListener) {
         String serviceInterface = url.getServiceInterface();
-        // randomly pick one metadata report is ok for it's guaranteed all metadata report will have the same mapping
-        // data.
+        // randomly pick one metadata report is ok for it's guaranteed all metadata report will have the same mapping data.
+        // 随机选择一个metadata report，因为它们的数据是一致的
         String registryCluster = getRegistryCluster(url);
         MetadataReport metadataReport = metadataReportInstance.getMetadataReport(registryCluster);
         if (metadataReport == null) {
             return Collections.emptySet();
         }
+        // 获取配置并建立监听关系
         return metadataReport.getServiceAppMapping(serviceInterface, mappingListener, url);
     }
 

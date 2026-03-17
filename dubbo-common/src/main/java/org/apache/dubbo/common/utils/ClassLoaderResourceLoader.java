@@ -38,6 +38,9 @@ import static org.apache.dubbo.common.constants.LoggerCodeConstants.COMMON_IO_EX
 public class ClassLoaderResourceLoader {
     private static final ErrorTypeAwareLogger logger =
             LoggerFactory.getErrorTypeAwareLogger(ClassLoaderResourceLoader.class);
+    /**
+     * 缓存
+     */
     private static SoftReference<Map<ClassLoader, Map<String, Set<URL>>>> classLoaderResourcesCache = null;
 
     static {
@@ -47,7 +50,7 @@ public class ClassLoaderResourceLoader {
 
     public static Map<ClassLoader, Set<URL>> loadResources(String fileName, Collection<ClassLoader> classLoaders)
             throws InterruptedException {
-        Map<ClassLoader, Set<URL>> resources = new ConcurrentHashMap<>();
+        final Map<ClassLoader, Set<URL>> resources = new ConcurrentHashMap<>();
         CountDownLatch countDownLatch = new CountDownLatch(classLoaders.size());
         for (ClassLoader classLoader : classLoaders) {
             GlobalResourcesRepository.getGlobalExecutorService().submit(() -> {

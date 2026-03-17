@@ -19,6 +19,7 @@ package org.apache.dubbo.common.config.configcenter;
 import java.util.EventListener;
 
 /**
+ * 配置监听器
  * Config listener, will get notified when the config it listens on changes.
  */
 public interface ConfigurationListener extends EventListener {

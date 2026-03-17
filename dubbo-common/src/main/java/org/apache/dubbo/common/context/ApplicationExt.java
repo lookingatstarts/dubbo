@@ -19,5 +19,8 @@ package org.apache.dubbo.common.context;
 import org.apache.dubbo.common.extension.ExtensionScope;
 import org.apache.dubbo.common.extension.SPI;
 
+/**
+ * Application范围级别：Environment ConfigManager
+ */
 @SPI(scope = ExtensionScope.APPLICATION)
 public interface ApplicationExt extends Lifecycle {}

@@ -34,6 +34,7 @@ import static org.apache.dubbo.rpc.Constants.INTERFACES;
 
 @Activate
 public class DefaultMetadataParamsFilter implements MetadataParamsFilter {
+
     private final String[] excludedServiceParams;
     private final String[] includedInstanceParams;
 
@@ -52,8 +53,7 @@ public class DefaultMetadataParamsFilter implements MetadataParamsFilter {
             PID_KEY,
             TIMESTAMP_KEY,
             HEARTBEAT_TIMEOUT_KEY,
-            IPV6_KEY
-        };
+            IPV6_KEY};
     }
 
     @Override

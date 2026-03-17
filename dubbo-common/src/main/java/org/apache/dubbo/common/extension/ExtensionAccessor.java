@@ -21,7 +21,7 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * Uniform accessor for extension
+ * 一个类实现了ExtensionAccessor接口，则随时可以获取指定接口的扩展实现类
  */
 public interface ExtensionAccessor {
 
@@ -31,6 +31,9 @@ public interface ExtensionAccessor {
         return getExtensionDirector().getExtensionLoader(type);
     }
 
+    /**
+     * ExtensionLoader需要判空
+     */
     default <T> T getExtension(Class<T> type, String name) {
         ExtensionLoader<T> extensionLoader = getExtensionLoader(type);
         return extensionLoader != null ? extensionLoader.getExtension(name) : null;

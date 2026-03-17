@@ -56,6 +56,7 @@ public class TypeDefinition implements Serializable {
     /**
      * the key is property name,
      * the value is property's type name
+     * 属性 Map<属性名，属性类型名>
      */
     private Map<String, String> properties;
 
@@ -106,6 +107,9 @@ public class TypeDefinition implements Serializable {
         return replace(type, ", ", ",");
     }
 
+    /**
+     * 泛型
+     */
     private static boolean isGenericType(String type) {
         return type.contains("<") && type.contains(">");
     }

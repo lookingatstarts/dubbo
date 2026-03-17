@@ -68,21 +68,41 @@ import static org.apache.dubbo.config.AbstractConfig.getTagName;
 
 public abstract class AbstractConfigManager extends LifecycleAdapter {
 
-    private static final String CONFIG_NAME_READ_METHOD = "getName";
-
     private static final ErrorTypeAwareLogger logger =
             LoggerFactory.getErrorTypeAwareLogger(AbstractConfigManager.class);
+
+    /**
+     * 获取配置类中name属性的方法名
+     */
+    private static final String CONFIG_NAME_READ_METHOD = "getName";
+    /**
+     * 仅支持单个配置的Config类
+     */
     private static final Set<Class<? extends AbstractConfig>> uniqueConfigTypes = new ConcurrentHashSet<>();
-
+    /**
+     * Map<tag,Map<id，配置类>> 配置类没有设置ID，ConfigManager会自动生成ID
+     */
     final ConcurrentHashMap<String, Map<String, AbstractConfig>> configsCache = new ConcurrentHashMap<>();
-
+    /**
+     * Map.key = tag标签名
+     */
     private final ConcurrentHashMap<String, AtomicInteger> configIdIndexes = new ConcurrentHashMap<>();
-
+    /**
+     * 重复的配置
+     */
     protected Set<AbstractConfig> duplicatedConfigs = new ConcurrentHashSet<>();
-
+    /**
+     * 范围
+     */
     protected final ScopeModel scopeModel;
     protected final ApplicationModel applicationModel;
+    /**
+     * 支持的配置类AbstractConfig
+     */
     private final Collection<Class<? extends AbstractConfig>> supportedConfigTypes;
+    /**
+     * 所有的配置都在Environment中
+     */
     private final Environment environment;
     private ConfigValidator configValidator;
     private final AtomicBoolean initialized = new AtomicBoolean(false);
@@ -97,27 +117,26 @@ public abstract class AbstractConfigManager extends LifecycleAdapter {
         uniqueConfigTypes.add(MetricsConfig.class);
         uniqueConfigTypes.add(TracingConfig.class);
         uniqueConfigTypes.add(SslConfig.class);
-
         // unique config in each module
         uniqueConfigTypes.add(ModuleConfig.class);
     }
 
-    public AbstractConfigManager(
-            ScopeModel scopeModel, Collection<Class<? extends AbstractConfig>> supportedConfigTypes) {
+    public AbstractConfigManager(ScopeModel scopeModel,
+            Collection<Class<? extends AbstractConfig>> supportedConfigTypes) {
         this.scopeModel = scopeModel;
         this.applicationModel = ScopeModelUtil.getApplicationModel(scopeModel);
         this.supportedConfigTypes = supportedConfigTypes;
-        environment = scopeModel.modelEnvironment();
+        this.environment = scopeModel.modelEnvironment();
     }
 
     @Override
     public void initialize() throws IllegalStateException {
+        // 并发控制
         if (!initialized.compareAndSet(false, true)) {
             return;
         }
         CompositeConfiguration configuration = scopeModel.modelEnvironment().getConfiguration();
-
-        // dubbo.config.mode
+        // dubbo.config.mode 配置模式
         String configModeStr = (String) configuration.getProperty(ConfigKeys.DUBBO_CONFIG_MODE);
         try {
             if (StringUtils.hasText(configModeStr)) {
@@ -153,21 +172,17 @@ public abstract class AbstractConfigManager extends LifecycleAdapter {
         if (config == null) {
             return null;
         }
-        // ignore MethodConfig
         if (!isSupportConfigType(config.getClass())) {
             throw new IllegalArgumentException("Unsupported config type: " + config);
         }
-
         if (config.getScopeModel() != scopeModel) {
             config.setScopeModel(scopeModel);
         }
-
         Class<? extends AbstractConfig> targetConfigType = getTargetConfigType(config.getClass());
-
         Map<String, AbstractConfig> configsMap = ConcurrentHashMapUtils.computeIfAbsent(
                 configsCache, getTagName(targetConfigType), type -> new ConcurrentHashMap<>());
-
         // fast check duplicated equivalent config before write lock
+        // 加写锁前，快速判断是否有重复的配置
         if (!(config instanceof ReferenceConfigBase || config instanceof ServiceConfigBase)) {
             for (AbstractConfig value : configsMap.values()) {
                 if (value.equals(config)) {
@@ -175,7 +190,6 @@ public abstract class AbstractConfigManager extends LifecycleAdapter {
                 }
             }
         }
-
         // lock by config type
         synchronized (configsMap) {
             return (T) addIfAbsent(config, configsMap, targetConfigType);
@@ -186,6 +200,10 @@ public abstract class AbstractConfigManager extends LifecycleAdapter {
         return getTargetConfigType(type) != null;
     }
 
+    /**
+     * 支持的配置类
+     * ApplicationModel和ModuleModel支持的配置类不同
+     */
     protected Class<? extends AbstractConfig> getTargetConfigType(Class<? extends AbstractConfig> type) {
         for (Class<? extends AbstractConfig> supportedConfigType : supportedConfigTypes) {
             if (supportedConfigType.isAssignableFrom(type)) {
@@ -206,26 +224,25 @@ public abstract class AbstractConfigManager extends LifecycleAdapter {
     private <C extends AbstractConfig> C addIfAbsent(
             C config, Map<String, C> configsMap, Class<? extends AbstractConfig> targetConfigType)
             throws IllegalStateException {
-
         if (config == null || configsMap == null) {
             return config;
         }
-
         // find by value
         Optional<C> prevConfig = findDuplicatedConfig(configsMap, config);
         if (prevConfig.isPresent()) {
             return prevConfig.get();
         }
-
+        // 配置ID
         String key = config.getId();
         if (key == null) {
             do {
                 // generate key if id is not set
+                // 如果配置ID，生成一个ID
                 key = generateConfigId(config);
             } while (configsMap.containsKey(key));
         }
-
         C existedConfig = configsMap.get(key);
+        // ID重复了
         if (existedConfig != null && !isEquals(existedConfig, config)) {
             String type = targetConfigType.getSimpleName();
             logger.warn(
@@ -237,7 +254,6 @@ public abstract class AbstractConfigManager extends LifecycleAdapter {
                                     + "you can try to give each %s a different id, override previous config with later config. id: %s, prev: %s, later: %s",
                             type, type, type, type, key, existedConfig, config));
         }
-
         // override existed config if any
         configsMap.put(key, config);
         return config;
@@ -250,6 +266,9 @@ public abstract class AbstractConfigManager extends LifecycleAdapter {
         return configsMap.values().removeIf(c -> config == c);
     }
 
+    /**
+     * 配置类是否只允许一个实例对象
+     */
     protected boolean isUniqueConfig(AbstractConfig config) {
         if (uniqueConfigTypes.contains(config.getClass())) {
             return true;
@@ -266,7 +285,6 @@ public abstract class AbstractConfigManager extends LifecycleAdapter {
         Map<String, AbstractConfig> configsMap = getConfigsMap(configType);
         int size = configsMap.size();
         if (size < 1) {
-            //                throw new IllegalStateException("No such " + configType.getName() + " is found");
             return null;
         } else if (size > 1) {
             throw new IllegalStateException("Expected single instance of " + configType + ", but found " + size
@@ -276,7 +294,6 @@ public abstract class AbstractConfigManager extends LifecycleAdapter {
     }
 
     protected <C extends AbstractConfig> Optional<C> findDuplicatedConfig(Map<String, C> configsMap, C config) {
-
         // find by value
         Optional<C> prevConfig = findConfigByValue(configsMap.values(), config);
         if (prevConfig.isPresent()) {
@@ -284,22 +301,28 @@ public abstract class AbstractConfigManager extends LifecycleAdapter {
                 // the new one is same as existing one
                 return prevConfig;
             }
-
             // ignore duplicated equivalent config
             if (logger.isInfoEnabled() && duplicatedConfigs.add(config)) {
                 logger.info("Ignore duplicated config: " + config);
             }
             return prevConfig;
         }
-
         // check unique config
         return checkUniqueConfig(configsMap, config);
     }
 
+    /**
+     * @param cls 配置类
+     *
+     * 配置类 -> tag从configCache中获取
+     */
     public <C extends AbstractConfig> Map<String, C> getConfigsMap(Class<C> cls) {
         return getConfigsMap(getTagName(cls));
     }
 
+    /**
+     * 根据类型tag获取配置
+     */
     protected <C extends AbstractConfig> Map<String, C> getConfigsMap(String configType) {
         return (Map<String, C>) configsCache.getOrDefault(configType, emptyMap());
     }
@@ -314,10 +337,8 @@ public abstract class AbstractConfigManager extends LifecycleAdapter {
 
     /**
      * Get config by id
-     *
-     * @param configType
-     * @param id
-     * @return
+     * 通过ID获取配置
+     * @param configType 配置类的tag eg: ConfigCenterConfig -> config-center
      */
     protected <C extends AbstractConfig> C getConfigById(String configType, String id) {
         return (C) getConfigsMap(configType).get(id);
@@ -328,7 +349,6 @@ public abstract class AbstractConfigManager extends LifecycleAdapter {
      *
      * @param cls      Config type
      * @param idOrName the id or name of the config
-     * @return
      */
     public <T extends AbstractConfig> Optional<T> getConfig(Class<T> cls, String idOrName) {
         T config = getConfigById(getTagName(cls), idOrName);
@@ -340,18 +360,16 @@ public abstract class AbstractConfigManager extends LifecycleAdapter {
 
     /**
      * Get config by name if existed
-     *
-     * @param cls
-     * @param name
-     * @return
+     * 通过名字获取配置类
      */
     protected <C extends AbstractConfig> C getConfigByName(Class<? extends C> cls, String name) {
         Map<String, ? extends C> configsMap = getConfigsMap(cls);
         if (configsMap.isEmpty()) {
             return null;
         }
-        // try to find config by name
+        // 尝试通过反射判断配置类是否有getName方法
         if (ReflectUtils.hasMethod(cls, CONFIG_NAME_READ_METHOD)) {
+            // 过滤出名字
             List<C> list = configsMap.values().stream()
                     .filter(cfg -> name.equals(getConfigName(cfg)))
                     .collect(Collectors.toList());
@@ -375,12 +393,13 @@ public abstract class AbstractConfigManager extends LifecycleAdapter {
 
     protected <C extends AbstractConfig> Optional<C> findConfigByValue(Collection<C> values, C config) {
         // 1. find same config instance (speed up raw api usage)
+        // 相同实例
         Optional<C> prevConfig = values.stream().filter(val -> val == config).findFirst();
         if (prevConfig.isPresent()) {
             return prevConfig;
         }
-
         // 2. find equal config
+        // 使用equals
         prevConfig = values.stream().filter(val -> isEquals(val, config)).findFirst();
         return prevConfig;
     }
@@ -408,6 +427,7 @@ public abstract class AbstractConfigManager extends LifecycleAdapter {
     }
 
     protected <C extends AbstractConfig> String generateConfigId(C config) {
+        // 获取配置类的标签
         String tagName = getTagName(config.getClass());
         int idx = ConcurrentHashMapUtils.computeIfAbsent(configIdIndexes, tagName, clazz -> new AtomicInteger(0))
                 .incrementAndGet();
@@ -422,6 +442,9 @@ public abstract class AbstractConfigManager extends LifecycleAdapter {
         return config.isDefault();
     }
 
+    /**
+     * 获取默认配置
+     */
     static <C extends AbstractConfig> List<C> getDefaultConfigs(Map<String, C> configsMap) {
         // find isDefault() == true
         List<C> list = configsMap.values().stream()
@@ -430,28 +453,26 @@ public abstract class AbstractConfigManager extends LifecycleAdapter {
         if (!list.isEmpty()) {
             return list;
         }
-
         // find isDefault() == null
+        // 为null也认为是默认配置
         list = configsMap.values().stream()
                 .filter(c -> AbstractConfigManager.isDefaultConfig(c) == null)
                 .collect(Collectors.toList());
         return list;
-
-        // exclude isDefault() == false
     }
 
     protected <C extends AbstractConfig> Optional<C> checkUniqueConfig(Map<String, C> configsMap, C config) {
-        if (configsMap.size() > 0 && isUniqueConfig(config)) {
+        if (!configsMap.isEmpty() && isUniqueConfig(config)) {
             C oldOne = configsMap.values().iterator().next();
             String configName = oldOne.getClass().getSimpleName();
             String msgPrefix = "Duplicate Configs found for " + configName + ", only one unique " + configName
                     + " is allowed for one application. previous: " + oldOne + ", later: " + config
                     + ". According to config mode [" + configMode + "], ";
+            // 配置模式
             switch (configMode) {
                 case STRICT: {
                     if (!isEquals(oldOne, config)) {
-                        throw new IllegalStateException(
-                                msgPrefix + "please remove redundant configs and keep only one.");
+                        throw new IllegalStateException(msgPrefix + "please remove redundant configs and keep only one.");
                     }
                     break;
                 }
@@ -509,23 +530,26 @@ public abstract class AbstractConfigManager extends LifecycleAdapter {
 
     public abstract void loadConfigs();
 
+    /**
+     * 根据指定的配置类，从Environment中获取配置值，创建配置Config对象
+     */
     public <T extends AbstractConfig> List<T> loadConfigsOfTypeFromProps(Class<T> cls) {
         List<T> tmpConfigs = new ArrayList<>();
+        // dubbo.properties文件
         PropertiesConfiguration properties = environment.getPropertiesConfiguration();
-
-        // load multiple configs with id
+        // 获取配置的多个ID
         Set<String> configIds = this.getConfigIdsFromProps(cls);
         configIds.forEach(id -> {
+            // 指定ID的配置不存在
             if (!this.getConfig(cls, id).isPresent()) {
                 T config;
                 try {
+                    // 创建配置对象
                     config = createConfig(cls, scopeModel);
                     config.setId(id);
                 } catch (Exception e) {
-                    throw new IllegalStateException(
-                            "create config instance failed, id: " + id + ", type:" + cls.getSimpleName());
+                    throw new IllegalStateException("create config instance failed, id: " + id + ", type:" + cls.getSimpleName());
                 }
-
                 String key = null;
                 boolean addDefaultNameConfig = false;
                 try {
@@ -535,7 +559,7 @@ public abstract class AbstractConfigManager extends LifecycleAdapter {
                         properties.setProperty(key, id);
                         addDefaultNameConfig = true;
                     }
-
+                    // 刷新配置
                     config.refresh();
                     this.addConfig(config);
                     tmpConfigs.add(config);
@@ -548,35 +572,38 @@ public abstract class AbstractConfigManager extends LifecycleAdapter {
                             e);
                     throw new IllegalStateException("load config failed, id: " + id + ", type:" + cls.getSimpleName());
                 } finally {
-                    if (addDefaultNameConfig && key != null) {
+                    if (addDefaultNameConfig) {
                         properties.remove(key);
                     }
                 }
             }
         });
-
         // If none config of the type, try load single config
+        // 加载单个的配置项
         if (this.getConfigs(cls).isEmpty()) {
             // load single config
             List<Map<String, String>> configurationMaps = environment.getConfigurationMaps();
+            // 如果有相关配置项，则创建对象
             if (ConfigurationUtils.hasSubProperties(configurationMaps, AbstractConfig.getTypePrefix(cls))) {
                 T config;
                 try {
                     config = createConfig(cls, scopeModel);
+                    // 刷新配置
                     config.refresh();
                 } catch (Exception e) {
                     throw new IllegalStateException(
                             "create default config instance failed, type:" + cls.getSimpleName(), e);
                 }
-
                 this.addConfig(config);
                 tmpConfigs.add(config);
             }
         }
-
         return tmpConfigs;
     }
 
+    /**
+     * 反射创建配置类对象
+     */
     private <T extends AbstractConfig> T createConfig(Class<T> cls, ScopeModel scopeModel)
             throws ReflectiveOperationException {
         T config = cls.getDeclaredConstructor().newInstance();
@@ -620,7 +647,6 @@ public abstract class AbstractConfigManager extends LifecycleAdapter {
         } catch (Exception e) {
             throw new IllegalStateException("Add default config failed: " + configType.getSimpleName(), e);
         }
-
         // validate configs
         Collection<T> configs = this.getConfigs(configType);
         if (getConfigValidator() != null) {
@@ -628,7 +654,6 @@ public abstract class AbstractConfigManager extends LifecycleAdapter {
                 getConfigValidator().validate(config);
             }
         }
-
         // check required default
         if (isRequired(configType) && configs.isEmpty()) {
             throw new IllegalStateException("Default config not found for " + configType.getSimpleName());
@@ -637,10 +662,7 @@ public abstract class AbstractConfigManager extends LifecycleAdapter {
 
     /**
      * The component configuration that does not affect the main process does not need to be verified.
-     *
-     * @param config
-     * @param <T>
-     * @return
+     * 不影响主流程的组件配置不需要验证
      */
     protected <T extends AbstractConfig> boolean isNeedValidation(T config) {
         return !(config instanceof MetadataReportConfig);
@@ -655,10 +677,6 @@ public abstract class AbstractConfigManager extends LifecycleAdapter {
 
     /**
      * The configuration that does not affect the main process is not necessary.
-     *
-     * @param clazz
-     * @param <T>
-     * @return
      */
     protected <T extends AbstractConfig> boolean isRequired(Class<T> clazz) {
         return clazz != RegistryConfig.class
@@ -676,22 +694,21 @@ public abstract class AbstractConfigManager extends LifecycleAdapter {
         return this.getDefaultConfigs(clazz).isEmpty();
     }
 
+    /**
+     * 子类去实现
+     */
     public void refreshAll() {}
 
     /**
-     * In some scenario,  we may need to add and remove ServiceConfig or ReferenceConfig dynamically.
-     *
-     * @param config the config instance to remove.
-     * @return
+     * In some scenario(场景),  we may need to add and remove ServiceConfig or ReferenceConfig dynamically.
+     * 动态添加/删除ServiceConfig ReferenceConfig
      */
     public boolean removeConfig(AbstractConfig config) {
         if (config == null) {
             return false;
         }
-
         Map<String, AbstractConfig> configs = configsCache.get(getTagName(config.getClass()));
         if (CollectionUtils.isNotEmptyMap(configs)) {
-            // lock by config type
             synchronized (configs) {
                 return removeIfAbsent(config, configs);
             }

@@ -29,19 +29,18 @@ import org.springframework.context.ApplicationContext;
 
 /**
  * Dubbo spring initialization context object
+ * dubbo spring初始化上下文对象
  */
 public class DubboSpringInitContext {
 
     private BeanDefinitionRegistry registry;
-
     private ConfigurableListableBeanFactory beanFactory;
-
     private ApplicationContext applicationContext;
-
     private ModuleModel moduleModel;
-
     private final Map<String, Object> moduleAttributes = new HashMap<>();
-
+    /**
+     * 边界
+     */
     private volatile boolean bound;
 
     public void markAsBound() {

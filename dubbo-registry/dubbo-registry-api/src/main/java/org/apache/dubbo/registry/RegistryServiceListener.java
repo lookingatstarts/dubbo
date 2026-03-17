@@ -19,8 +19,12 @@ package org.apache.dubbo.registry;
 import org.apache.dubbo.common.URL;
 import org.apache.dubbo.common.extension.SPI;
 
+/**
+ * 服务注册订阅监听器
+ */
 @SPI
 public interface RegistryServiceListener {
+
     default void onRegister(URL url, Registry registry) {}
 
     default void onUnregister(URL url, Registry registry) {}

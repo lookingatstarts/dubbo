@@ -28,7 +28,9 @@ import java.util.Map;
 import static org.apache.dubbo.config.Constants.PRODUCTION_ENVIRONMENT;
 
 /**
+ * 建造者设计模式
  * This is a builder for build {@link ApplicationConfig}.
+ * ApplicationConfig构造器
  * @since 2.7
  */
 public class ApplicationBuilder extends AbstractBuilder<ApplicationConfig, ApplicationBuilder> {
@@ -199,7 +201,6 @@ public class ApplicationBuilder extends AbstractBuilder<ApplicationConfig, Appli
     public ApplicationConfig build() {
         ApplicationConfig config = new ApplicationConfig();
         super.build(config);
-
         config.setName(name);
         config.setMetadataType(metadata);
         config.setVersion(this.version);

@@ -36,8 +36,6 @@ import org.springframework.context.ApplicationEventPublisherAware;
 
 /**
  * ServiceFactoryBean
- *
- * @export
  */
 public class ServiceBean<T> extends ServiceConfig<T>
         implements InitializingBean,
@@ -56,7 +54,6 @@ public class ServiceBean<T> extends ServiceConfig<T>
 
     private ApplicationEventPublisher applicationEventPublisher;
 
-    @Autowired
     public ServiceBean(ModuleModel moduleModel) {
         super(moduleModel);
         this.service = null;
@@ -107,6 +104,9 @@ public class ServiceBean<T> extends ServiceConfig<T>
         return service;
     }
 
+    /**
+     * spring容器初始化ServiceBean时调用
+     */
     @Override
     public void afterPropertiesSet() throws Exception {
         if (StringUtils.isEmpty(getPath())) {
@@ -114,7 +114,7 @@ public class ServiceBean<T> extends ServiceConfig<T>
                 setPath(getInterface());
             }
         }
-        // register service bean
+        // 获取ModelModel
         ModuleModel moduleModel = DubboBeanUtils.getModuleModel(applicationContext);
         moduleModel.getConfigManager().addService(this);
         moduleModel.getDeployer().setPending();
@@ -164,10 +164,6 @@ public class ServiceBean<T> extends ServiceConfig<T>
         return super.getServiceClass(ref);
     }
 
-    /**
-     * @param applicationEventPublisher
-     * @since 2.6.5
-     */
     @Override
     public void setApplicationEventPublisher(ApplicationEventPublisher applicationEventPublisher) {
         this.applicationEventPublisher = applicationEventPublisher;

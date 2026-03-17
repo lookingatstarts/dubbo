@@ -58,6 +58,7 @@ public class ProtocolConfig extends AbstractConfig {
 
     /**
      * The context path for the service.
+     * 上下文path
      */
     private String contextpath;
 

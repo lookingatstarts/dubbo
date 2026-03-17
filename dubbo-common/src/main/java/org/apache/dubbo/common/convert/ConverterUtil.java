@@ -26,7 +26,11 @@ import java.util.concurrent.ConcurrentMap;
 import java.util.stream.Collectors;
 
 public class ConverterUtil {
+
     private final FrameworkModel frameworkModel;
+    /**
+     * 转换器缓存
+     */
     private final ConcurrentMap<Class<?>, ConcurrentMap<Class<?>, List<Converter>>> converterCache =
             new ConcurrentHashMap<>();
 
@@ -37,21 +41,20 @@ public class ConverterUtil {
     /**
      * Get the Converter instance from {@link ExtensionLoader} with the specified source and target type
      *
-     * @param sourceType the source type
-     * @param targetType the target type
-     * @return
+     * @param sourceType the source type 原类型
+     * @param targetType the target type 目标类型
+     *
      * @see ExtensionLoader#getSupportedExtensionInstances()
      */
     public Converter<?, ?> getConverter(Class<?> sourceType, Class<?> targetType) {
         ConcurrentMap<Class<?>, List<Converter>> toTargetMap =
                 ConcurrentHashMapUtils.computeIfAbsent(converterCache, sourceType, (k) -> new ConcurrentHashMap<>());
         List<Converter> converters = ConcurrentHashMapUtils.computeIfAbsent(
-                toTargetMap,
-                targetType,
-                (k) -> frameworkModel.getExtensionLoader(Converter.class).getSupportedExtensionInstances().stream()
+                toTargetMap, targetType,
+                (k) -> frameworkModel.getExtensionLoader(Converter.class).getSupportedExtensionInstances()
+                        .stream()
                         .filter(converter -> converter.accept(sourceType, targetType))
                         .collect(Collectors.toList()));
-
         return converters.size() > 0 ? converters.get(0) : null;
     }
 

@@ -58,12 +58,8 @@ public interface ExchangeChannel extends Channel {
     CompletableFuture<Object> request(Object request, ExecutorService executor) throws RemotingException;
 
     /**
+     * 发送请求
      * send request.
-     *
-     * @param request
-     * @param timeout
-     * @return response future
-     * @throws RemotingException
      */
     CompletableFuture<Object> request(Object request, int timeout, ExecutorService executor) throws RemotingException;
 

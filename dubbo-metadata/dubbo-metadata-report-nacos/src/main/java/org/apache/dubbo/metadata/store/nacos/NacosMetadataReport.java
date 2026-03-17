@@ -70,27 +70,39 @@ import static org.apache.dubbo.metadata.ServiceNameMapping.getAppNames;
 
 /**
  * metadata report impl for nacos
+ * nacos实现方式
+ * namespace 和 group 以及 dataId 去定位一个配置项
+ * 在不指定 namespace 的情况下，默认使用 public 作为默认的命名空间。
  */
 public class NacosMetadataReport extends AbstractMetadataReport {
 
-    private NacosConfigServiceWrapper configService;
+    private static final String NACOS_RETRY_KEY = "nacos.retry";
+    private static final String NACOS_RETRY_WAIT_KEY = "nacos.retry-wait";
+    private static final String NACOS_CHECK_KEY = "nacos.check";
 
     /**
      * The group used to store metadata in Nacos
+     * nacos中的group，默认为dubbo
      */
-    private String group;
-
-    private ConcurrentHashMap<String, NacosConfigListener> watchListenerMap = new ConcurrentHashMap<>();
-
-    private ConcurrentHashMap<String, MappingDataListener> casListenerMap = new ConcurrentHashMap<>();
-
-    private MD5Utils md5Utils = new MD5Utils();
-
-    private static final String NACOS_RETRY_KEY = "nacos.retry";
-
-    private static final String NACOS_RETRY_WAIT_KEY = "nacos.retry-wait";
-
-    private static final String NACOS_CHECK_KEY = "nacos.check";
+    private final String group;
+    /**
+     * nacos监听器,当配置文件发生变化时通知
+     * key: {interface}-mapping格式
+     * 监听：interface-app映射关系配置文件
+     *
+     * NacosConfigListener存错多个MappingDataListener
+     */
+    private final ConcurrentHashMap<String, NacosConfigListener> watchListenerMap = new ConcurrentHashMap<>();
+    /**
+     * key: {interface}-dubbo格式
+     * MappingDataListener存储多个MappingListener
+     */
+    private final ConcurrentHashMap<String, MappingDataListener> casListenerMap = new ConcurrentHashMap<>();
+    private final MD5Utils md5Utils = new MD5Utils();
+    /**
+     * nacos 配置客户端
+     */
+    private final NacosConfigServiceWrapper configService;
 
     public NacosMetadataReport(URL url) {
         super(url);
@@ -98,6 +110,9 @@ public class NacosMetadataReport extends AbstractMetadataReport {
         group = url.getParameter(GROUP_KEY, DEFAULT_ROOT);
     }
 
+    /**
+     * 创建客户端
+     */
     private NacosConfigServiceWrapper buildConfigService(URL url) {
         Properties nacosProperties = buildNacosProperties(url);
         int retryTimes = url.getPositiveParameter(NACOS_RETRY_KEY, 10);
@@ -134,7 +149,6 @@ public class NacosMetadataReport extends AbstractMetadataReport {
             Thread.currentThread().interrupt();
             throw new IllegalStateException(e);
         }
-
         if (tmpConfigServices == null) {
             logger.error(
                     CONFIG_ERROR_NACOS,
@@ -184,28 +198,15 @@ public class NacosMetadataReport extends AbstractMetadataReport {
         properties.putAll(parameters);
     }
 
-    private static void putPropertyIfAbsent(URL url, Properties properties, String propertyName) {
-        String propertyValue = url.getParameter(propertyName);
-        if (StringUtils.isNotEmpty(propertyValue)) {
-            properties.setProperty(propertyName, propertyValue);
-        }
-    }
-
-    private static void putPropertyIfAbsent(URL url, Properties properties, String propertyName, String defaultValue) {
-        String propertyValue = url.getParameter(propertyName);
-        if (StringUtils.isNotEmpty(propertyValue)) {
-            properties.setProperty(propertyName, propertyValue);
-        } else {
-            properties.setProperty(propertyName, defaultValue);
-        }
-    }
-
+    /**
+     * 发布app中接口配置元数据
+     * 所有ServiceConfig的配置项
+     */
     @Override
     public void publishAppMetadata(SubscriberMetadataIdentifier identifier, MetadataInfo metadataInfo) {
         try {
             if (metadataInfo.getContent() != null) {
-                configService.publishConfig(
-                        identifier.getApplication(), identifier.getRevision(), metadataInfo.getContent());
+                configService.publishConfig(identifier.getApplication(), identifier.getRevision(), metadataInfo.getContent());
             }
         } catch (NacosException e) {
             throw new IllegalStateException(e.getMessage(), e);
@@ -221,6 +222,9 @@ public class NacosMetadataReport extends AbstractMetadataReport {
         }
     }
 
+    /**
+     * 拉取元数据
+     */
     @Override
     public MetadataInfo getAppMetadata(SubscriberMetadataIdentifier identifier, Map<String, String> instanceMetadata) {
         try {
@@ -231,11 +235,19 @@ public class NacosMetadataReport extends AbstractMetadataReport {
         }
     }
 
+    /**
+     * 文件名：{interface}:{group}:{version}:provider:{application}
+     * group: dubbo
+     */
     @Override
     protected void doStoreProviderMetadata(MetadataIdentifier providerMetadataIdentifier, String serviceDefinitions) {
         this.storeMetadata(providerMetadataIdentifier, serviceDefinitions);
     }
 
+    /**
+     * 文件名：{interface}:{group}:{version}:consumer:{application}
+     * group: dubbo
+     */
     @Override
     protected void doStoreConsumerMetadata(MetadataIdentifier consumerMetadataIdentifier, String value) {
         if (getUrl().getParameter(REPORT_CONSUMER_URL_KEY, false)) {
@@ -283,6 +295,8 @@ public class NacosMetadataReport extends AbstractMetadataReport {
             if (!(ticket instanceof String)) {
                 throw new IllegalArgumentException("nacos publishConfigCas requires string type ticket");
             }
+            // 由于是单个 key-value 去保存数据，在多客户端的情况下可能会存在并发覆盖的问题。
+            // 因此，我们使用 nacos 中 publishConfigCas的能力去解决该问题
             return configService.publishConfigCas(key, group, content, (String) ticket);
         } catch (NacosException e) {
             logger.warn(REGISTRY_NACOS_EXCEPTION, "", "", "nacos publishConfigCas failed.", e);
@@ -297,6 +311,7 @@ public class NacosMetadataReport extends AbstractMetadataReport {
         if (StringUtils.isNotEmpty(content)) {
             casMd5 = md5Utils.getMd5(content);
         }
+        // 配置不存在，md5值为0
         return new ConfigItem(content, casMd5);
     }
 
@@ -304,11 +319,13 @@ public class NacosMetadataReport extends AbstractMetadataReport {
      * allow adding listener without checking if the serviceKey is existed in the map.
      * there are multiple references which have the same serviceKey but might have multiple listeners,
      * because the extra parameters of their subscribed URLs might be different.
+     *
+     * @param serviceKey  interface名字
      */
     @Override
     public Set<String> getServiceAppMapping(String serviceKey, MappingListener listener, URL url) {
+        // mapping
         String group = DEFAULT_MAPPING_GROUP;
-
         addCasServiceMappingListener(serviceKey, group, listener);
         String content = getConfig(serviceKey, group);
         return ServiceNameMapping.getAppNames(content);
@@ -316,8 +333,8 @@ public class NacosMetadataReport extends AbstractMetadataReport {
 
     @Override
     public void removeServiceAppMappingListener(String serviceKey, MappingListener listener) {
+        // mapping
         String group = DEFAULT_MAPPING_GROUP;
-
         MappingDataListener mappingDataListener = casListenerMap.get(buildListenerKey(serviceKey, group));
         if (null != mappingDataListener) {
             removeCasServiceMappingListener(serviceKey, group, listener);
@@ -339,6 +356,10 @@ public class NacosMetadataReport extends AbstractMetadataReport {
         return null;
     }
 
+    /**
+     * 添加服务映射监听器
+     * @param group 默认值dubbo
+     */
     private void addCasServiceMappingListener(String serviceKey, String group, MappingListener listener) {
         MappingDataListener mappingDataListener = ConcurrentHashMapUtils.computeIfAbsent(
                 casListenerMap, buildListenerKey(serviceKey, group), k -> new MappingDataListener(serviceKey, group));
@@ -369,6 +390,9 @@ public class NacosMetadataReport extends AbstractMetadataReport {
         }
     }
 
+    /**
+     * 移除监听器
+     */
     public void removeListener(String key, String group, ConfigurationListener listener) {
         String listenerKey = buildListenerKey(key, group);
         NacosConfigListener nacosConfigListener = watchListenerMap.get(listenerKey);
@@ -395,6 +419,9 @@ public class NacosMetadataReport extends AbstractMetadataReport {
         return key + HYPHEN_CHAR + group;
     }
 
+    /**
+     * 存储数据
+     */
     private void storeMetadata(BaseMetadataIdentifier identifier, String value) {
         try {
             boolean publishResult =
@@ -414,6 +441,9 @@ public class NacosMetadataReport extends AbstractMetadataReport {
         }
     }
 
+    /**
+     * 删除
+     */
     private void deleteMetadata(BaseMetadataIdentifier identifier) {
         try {
             boolean publishResult = configService.removeConfig(identifier.getUniqueKey(KeyTypeEnum.UNIQUE_KEY), group);
@@ -431,6 +461,9 @@ public class NacosMetadataReport extends AbstractMetadataReport {
         }
     }
 
+    /**
+     * 获取配置
+     */
     private String getConfig(BaseMetadataIdentifier identifier) {
         try {
             return configService.getConfig(identifier.getUniqueKey(KeyTypeEnum.UNIQUE_KEY), group, 3000L);
@@ -445,13 +478,16 @@ public class NacosMetadataReport extends AbstractMetadataReport {
         }
     }
 
-    public class NacosConfigListener extends AbstractSharedListener {
+    /**
+     * 配置监听器
+     */
+    public static class NacosConfigListener extends AbstractSharedListener {
 
-        private Set<ConfigurationListener> listeners = new CopyOnWriteArraySet<>();
+        private final Set<ConfigurationListener> listeners = new CopyOnWriteArraySet<>();
         /**
          * cache data to store old value
          */
-        private Map<String, String> cacheData = new ConcurrentHashMap<>();
+        private final Map<String, String> cacheData = new ConcurrentHashMap<>();
 
         @Override
         public Executor getExecutor() {
@@ -479,7 +515,6 @@ public class NacosMetadataReport extends AbstractMetadataReport {
         }
 
         void addListener(ConfigurationListener configurationListener) {
-
             this.listeners.add(configurationListener);
         }
 
@@ -502,15 +537,18 @@ public class NacosMetadataReport extends AbstractMetadataReport {
         }
     }
 
+    /**
+     * 映射数据监听器
+     */
     static class MappingDataListener implements ConfigurationListener {
 
-        private String dataId;
-
-        private String groupId;
-
-        private String serviceKey;
-
-        private Set<MappingListener> listeners;
+        private final String dataId;
+        private final String groupId;
+        private final String serviceKey;
+        /**
+         * MappingListener
+         */
+        private final Set<MappingListener> listeners;
 
         public MappingDataListener(String dataId, String groupId) {
             this.serviceKey = dataId;
@@ -539,11 +577,9 @@ public class NacosMetadataReport extends AbstractMetadataReport {
             if (!dataId.equals(event.getKey()) || !groupId.equals(event.getGroup())) {
                 return;
             }
-
+            // application应用程序名字
             Set<String> apps = getAppNames(event.getContent());
-
             MappingChangedEvent mappingChangedEvent = new MappingChangedEvent(serviceKey, apps);
-
             listeners.forEach(listener -> listener.onEvent(mappingChangedEvent));
         }
     }

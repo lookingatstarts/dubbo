@@ -47,6 +47,9 @@ public class InvokerInvocationHandler implements InvocationHandler {
         this.serviceModel = url.getServiceModel();
     }
 
+    /**
+     * 拦截目标方法
+     */
     @Override
     public Object invoke(Object proxy, Method method, Object[] args) throws Throwable {
         if (method.getDeclaringClass() == Object.class) {
@@ -66,6 +69,7 @@ public class InvokerInvocationHandler implements InvocationHandler {
         } else if (parameterTypes.length == 1 && "equals".equals(methodName)) {
             return invoker.equals(args[0]);
         }
+        // 构造请求参数RpcInvocation
         RpcInvocation rpcInvocation = new RpcInvocation(
                 serviceModel,
                 method.getName(),
@@ -73,7 +77,6 @@ public class InvokerInvocationHandler implements InvocationHandler {
                 protocolServiceKey,
                 method.getParameterTypes(),
                 args);
-
         if (serviceModel instanceof ConsumerModel) {
             rpcInvocation.put(Constants.CONSUMER_MODEL, serviceModel);
             rpcInvocation.put(Constants.METHOD_MODEL, ((ConsumerModel) serviceModel).getMethodModel(method));

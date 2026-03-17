@@ -21,7 +21,11 @@ import org.apache.dubbo.common.threadlocal.InternalThreadLocal;
 import java.util.LinkedList;
 import java.util.List;
 
+/**
+ * 性能分析器
+ */
 public class Profiler {
+
     public static final String PROFILER_KEY = "DUBBO_INVOKE_PROFILER";
     public static final int MAX_ENTRY_SIZE = 1000;
 
@@ -31,6 +35,9 @@ public class Profiler {
         return new ProfilerEntry(message);
     }
 
+    /**
+     * 子节点
+     */
     public static ProfilerEntry enter(ProfilerEntry entry, String message) {
         ProfilerEntry subEntry = new ProfilerEntry(message, entry, entry.getFirst());
         if (subEntry.getRequestCount().incrementAndGet() < MAX_ENTRY_SIZE) {
@@ -39,6 +46,9 @@ public class Profiler {
         return subEntry;
     }
 
+    /**
+     * 释放
+     */
     public static ProfilerEntry release(ProfilerEntry entry) {
         entry.setEndTime(System.nanoTime());
         ProfilerEntry parent = entry.getParent();
@@ -71,11 +81,15 @@ public class Profiler {
                 + String.join("\n", buildDetail(entry, entry.getStartTime(), totalUsageTime, 0));
     }
 
+    /**
+     * @param totalUsageTime 总耗时
+     */
     public static List<String> buildDetail(ProfilerEntry entry, long startTime, long totalUsageTime, int depth) {
         StringBuilder stringBuilder = new StringBuilder();
+        // 耗时
         long usage = entry.getEndTime() - entry.getStartTime();
+        // 占比
         int percent = (int) (((usage) * 100) / totalUsageTime);
-
         long offset = entry.getStartTime() - startTime;
         List<String> lines = new LinkedList<>();
         stringBuilder

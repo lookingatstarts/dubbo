@@ -60,7 +60,9 @@ public enum JRE {
     OTHER;
 
     private static final ErrorTypeAwareLogger logger = LoggerFactory.getErrorTypeAwareLogger(JRE.class);
-
+    /**
+     * 静态变量：当前jdk版本
+     */
     private static final JRE VERSION = getJre();
 
     /**

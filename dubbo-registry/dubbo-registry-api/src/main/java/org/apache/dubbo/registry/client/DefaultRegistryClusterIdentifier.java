@@ -21,6 +21,10 @@ import org.apache.dubbo.common.URL;
 import static org.apache.dubbo.common.constants.RegistryConstants.REGISTRY_CLUSTER_KEY;
 
 public class DefaultRegistryClusterIdentifier implements RegistryClusterIdentifier {
+
+    /**
+     * REGISTRY_CLUSTER
+     */
     @Override
     public String providerKey(URL url) {
         return url.getParameter(REGISTRY_CLUSTER_KEY);

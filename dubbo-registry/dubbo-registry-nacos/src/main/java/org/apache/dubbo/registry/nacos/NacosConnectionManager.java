@@ -51,16 +51,13 @@ public class NacosConnectionManager {
             LoggerFactory.getErrorTypeAwareLogger(NacosNamingServiceUtils.class);
 
     private final URL connectionURL;
-
     private final List<NamingService> namingServiceList = new LinkedList<>();
-
     private final int retryTimes;
-
     private final int sleepMsBetweenRetries;
-
     private final boolean check;
 
-    public NacosConnectionManager(URL connectionURL, boolean check, int retryTimes, int sleepMsBetweenRetries) {
+    public NacosConnectionManager(URL connectionURL, boolean check,
+            int retryTimes, int sleepMsBetweenRetries) {
         this.connectionURL = connectionURL;
         this.check = check;
         this.retryTimes = retryTimes;
@@ -111,9 +108,8 @@ public class NacosConnectionManager {
     }
 
     /**
+     * 创建nacos 服务发现客户端
      * Create an instance of {@link NamingService} from specified {@link URL connection url}
-     *
-     * @return {@link NamingService}
      */
     protected NamingService createNamingService() {
         Properties nacosProperties = buildNacosProperties(this.connectionURL);
@@ -162,7 +158,6 @@ public class NacosConnectionManager {
             throw new IllegalStateException(
                     "Failed to create nacos naming service client. Reason: server status check failed.");
         }
-
         return namingService;
     }
 

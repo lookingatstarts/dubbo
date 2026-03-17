@@ -17,6 +17,9 @@
 package org.apache.dubbo.common.extension;
 
 /**
+ * bean 前置处理器
+ * 类似spring BeanPostProcessor
+ *
  * A Post-processor called before or after extension initialization.
  */
 public interface ExtensionPostProcessor {

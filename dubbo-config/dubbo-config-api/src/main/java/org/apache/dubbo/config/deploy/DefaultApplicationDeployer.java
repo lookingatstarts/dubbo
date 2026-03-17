@@ -115,18 +115,16 @@ import static org.apache.dubbo.remoting.Constants.CLIENT_KEY;
  */
 public class DefaultApplicationDeployer extends AbstractDeployer<ApplicationModel> implements ApplicationDeployer {
 
-    private static final ErrorTypeAwareLogger logger =
-            LoggerFactory.getErrorTypeAwareLogger(DefaultApplicationDeployer.class);
+    private static final ErrorTypeAwareLogger logger = LoggerFactory.getErrorTypeAwareLogger(DefaultApplicationDeployer.class);
 
     private final ApplicationModel applicationModel;
-
     private final ConfigManager configManager;
-
     private final Environment environment;
-
     private final ReferenceCache referenceCache;
-
     private final FrameworkExecutorRepository frameworkExecutorRepository;
+    /**
+     * 存储线程池
+     */
     private final ExecutorRepository executorRepository;
 
     private final AtomicBoolean hasPreparedApplicationInstance = new AtomicBoolean(false);
@@ -134,28 +132,47 @@ public class DefaultApplicationDeployer extends AbstractDeployer<ApplicationMode
 
     private ScheduledFuture<?> asyncMetadataFuture;
     private volatile CompletableFuture<Boolean> startFuture;
+    /**
+     * todo
+     */
     private final DubboShutdownHook dubboShutdownHook;
 
     private volatile MetricsServiceExporter metricsServiceExporter;
-
+    /**
+     *
+     */
     private final Object stateLock = new Object();
+    /**
+     * 启动锁
+     */
     private final Object startLock = new Object();
+    /**
+     * 销毁锁
+     */
     private final Object destroyLock = new Object();
+    /**
+     * 内部module锁
+     */
     private final Object internalModuleLock = new Object();
 
+    /**
+     * applicationModel: 应用级别部署
+     */
     public DefaultApplicationDeployer(ApplicationModel applicationModel) {
         super(applicationModel);
         this.applicationModel = applicationModel;
-        configManager = applicationModel.getApplicationConfigManager();
-        environment = applicationModel.modelEnvironment();
-
-        referenceCache = new CompositeReferenceCache(applicationModel);
-        frameworkExecutorRepository =
+        // 配置类管理器
+        this.configManager = applicationModel.getApplicationConfigManager();
+        // dubbo配置
+        this.environment = applicationModel.modelEnvironment();
+        // 引用缓存
+        this.referenceCache = new CompositeReferenceCache(applicationModel);
+        //
+        this.frameworkExecutorRepository =
                 applicationModel.getFrameworkModel().getBeanFactory().getBean(FrameworkExecutorRepository.class);
-        executorRepository = ExecutorRepository.getInstance(applicationModel);
-        dubboShutdownHook = new DubboShutdownHook(applicationModel);
-
-        // load spi listener
+        this.executorRepository = ExecutorRepository.getInstance(applicationModel);
+        this.dubboShutdownHook = new DubboShutdownHook(applicationModel);
+        // application部署监听器
         Set<ApplicationDeployListener> deployListeners = applicationModel
                 .getExtensionLoader(ApplicationDeployListener.class)
                 .getSupportedExtensionInstances();
@@ -164,11 +181,15 @@ public class DefaultApplicationDeployer extends AbstractDeployer<ApplicationMode
         }
     }
 
+    /**
+     * 获取ApplicationDeployer
+     */
     public static ApplicationDeployer get(ScopeModel moduleOrApplicationModel) {
         ApplicationModel applicationModel = ScopeModelUtil.getApplicationModel(moduleOrApplicationModel);
         ApplicationDeployer applicationDeployer = applicationModel.getDeployer();
         if (applicationDeployer == null) {
-            applicationDeployer = applicationModel.getBeanFactory().getOrRegisterBean(DefaultApplicationDeployer.class);
+            applicationDeployer = applicationModel.getBeanFactory()
+                    .getOrRegisterBean(DefaultApplicationDeployer.class);
         }
         return applicationDeployer;
     }
@@ -216,29 +237,26 @@ public class DefaultApplicationDeployer extends AbstractDeployer<ApplicationMode
             if (initialized) {
                 return;
             }
+            // 通知观察者
             onInitialize();
-
-            // register shutdown hook
+            // 注册shutdown hook
             registerShutdownHook();
-
+            // 启动配置中心
             startConfigCenter();
-
+            // 加载Application范围的配置
             loadApplicationConfigs();
-
+            // 初始化ModuleDeployer
             initModuleDeployers();
-
+            // 初始化指标数据上报器
             initMetricsReporter();
-
+            // todo
             initMetricsService();
-
             // @since 3.2.3
             initObservationRegistry();
-
             // @since 2.7.8
+            //启动元数据中心
             startMetadataCenter();
-
             initialized = true;
-
             if (logger.isInfoEnabled()) {
                 logger.info(getIdentifier() + " has been initialized!");
             }
@@ -250,9 +268,9 @@ public class DefaultApplicationDeployer extends AbstractDeployer<ApplicationMode
     }
 
     private void initModuleDeployers() {
-        // make sure created default module
+        // 确保默认的ModelScope创建了
         applicationModel.getDefaultModule();
-        // deployer initialize
+        // 初始化ModuleDeployer
         for (ModuleModel moduleModel : applicationModel.getModuleModels()) {
             moduleModel.getDeployer().initialize();
         }
@@ -262,27 +280,27 @@ public class DefaultApplicationDeployer extends AbstractDeployer<ApplicationMode
         configManager.loadConfigs();
     }
 
+    /**
+     * 启动配置中心
+     */
     private void startConfigCenter() {
-
-        // load application config
+        // 加载ApplicationConfig
         configManager.loadConfigsOfTypeFromProps(ApplicationConfig.class);
-
-        // try set model name
+        // 从ApplicationConfig获取应用程序名字
         if (StringUtils.isBlank(applicationModel.getModelName())) {
             applicationModel.setModelName(applicationModel.tryGetApplicationName());
         }
-
-        // load config centers
+        // 配置中心配置
         configManager.loadConfigsOfTypeFromProps(ConfigCenterConfig.class);
-
+        // 必须时使用注册中心作为配置中心
         useRegistryAsConfigCenterIfNecessary();
 
-        // check Config Center
         Collection<ConfigCenterConfig> configCenters = configManager.getConfigCenters();
+        // 如果未配置ConfigCenter
         if (CollectionUtils.isEmpty(configCenters)) {
             ConfigCenterConfig configCenterConfig = new ConfigCenterConfig();
             configCenterConfig.setScopeModel(applicationModel);
-            configCenterConfig.refresh();
+            configCenterConfig.refresh(); // 刷新配置
             ConfigValidationUtils.validateConfigCenterConfig(configCenterConfig);
             if (configCenterConfig.isValid()) {
                 configManager.addConfigCenter(configCenterConfig);
@@ -294,38 +312,38 @@ public class DefaultApplicationDeployer extends AbstractDeployer<ApplicationMode
                 ConfigValidationUtils.validateConfigCenterConfig(configCenterConfig);
             }
         }
-
+        // 获取ConfigCenterConfig的配置，并启动配置中拉取配置
         if (CollectionUtils.isNotEmpty(configCenters)) {
             CompositeDynamicConfiguration compositeDynamicConfiguration = new CompositeDynamicConfiguration();
             for (ConfigCenterConfig configCenter : configCenters) {
                 // Pass config from ConfigCenterBean to environment
+                // 把配置中心对象中的外部配置放入到Environment
                 environment.updateExternalConfigMap(configCenter.getExternalConfiguration());
                 environment.updateAppExternalConfigMap(configCenter.getAppExternalConfiguration());
-
-                // Fetch config from remote config center
+                // 获取配置中心ConfigCenter的配置
                 compositeDynamicConfiguration.addConfiguration(prepareEnvironment(configCenter));
             }
             environment.setDynamicConfiguration(compositeDynamicConfiguration);
         }
     }
 
+    /**
+     * 启动元数据中心
+     */
     private void startMetadataCenter() {
-
+        // 必要时使用注册中心作为元数据中心
         useRegistryAsMetadataCenterIfNecessary();
-
         ApplicationConfig applicationConfig = getApplicationOrElseThrow();
-
         String metadataType = applicationConfig.getMetadataType();
         // FIXME, multiple metadata config support.
         Collection<MetadataReportConfig> metadataReportConfigs = configManager.getMetadataConfigs();
         if (CollectionUtils.isEmpty(metadataReportConfigs)) {
             if (REMOTE_METADATA_STORAGE_TYPE.equals(metadataType)) {
-                throw new IllegalStateException(
-                        "No MetadataConfig found, Metadata Center address is required when 'metadata=remote' is enabled.");
+                throw new IllegalStateException("No MetadataConfig found, Metadata Center address is required when 'metadata=remote' is enabled.");
             }
             return;
         }
-
+        // 创建实例
         MetadataReportInstance metadataReportInstance =
                 applicationModel.getBeanFactory().getBean(MetadataReportInstance.class);
         List<MetadataReportConfig> validMetadataReportConfigs = new ArrayList<>(metadataReportConfigs.size());
@@ -346,20 +364,18 @@ public class DefaultApplicationDeployer extends AbstractDeployer<ApplicationMode
      * For compatibility purpose, use registry as the default config center when
      * there's no config center specified explicitly and
      * useAsConfigCenter of registryConfig is null or true
+     * 必须时使用注册中心作为配置中心
      */
     private void useRegistryAsConfigCenterIfNecessary() {
         // we use the loading status of DynamicConfiguration to decide whether ConfigCenter has been initiated.
         if (environment.getDynamicConfiguration().isPresent()) {
             return;
         }
-
         if (CollectionUtils.isNotEmpty(configManager.getConfigCenters())) {
             return;
         }
-
-        // load registry
+        // 加载注册中心配置
         configManager.loadConfigsOfTypeFromProps(RegistryConfig.class);
-
         List<RegistryConfig> defaultRegistries = configManager.getDefaultRegistries();
         if (!defaultRegistries.isEmpty()) {
             defaultRegistries.stream()
@@ -381,6 +397,9 @@ public class DefaultApplicationDeployer extends AbstractDeployer<ApplicationMode
         metricsServiceExporter.init();
     }
 
+    /**
+     * 指标数据上报器
+     */
     private void initMetricsReporter() {
         if (!MetricsSupportUtil.isSupportMetrics()) {
             return;
@@ -449,7 +468,6 @@ public class DefaultApplicationDeployer extends AbstractDeployer<ApplicationMode
         if (!configOptional.isPresent() || !configOptional.get().getEnabled()) {
             return;
         }
-
         DubboObservationRegistry dubboObservationRegistry =
                 new DubboObservationRegistry(applicationModel, configOptional.get());
         dubboObservationRegistry.initObservationRegistry();
@@ -551,25 +569,20 @@ public class DefaultApplicationDeployer extends AbstractDeployer<ApplicationMode
     }
 
     /**
-     * Is used the specified registry as a center infrastructure
+     * Is used the specified registry as a center infrastructure(基础设施)
      *
      * @param registryConfig       the {@link RegistryConfig}
      * @param usedRegistryAsCenter the configured value on
      * @param centerType           the type name of center
      * @param extensionClass       an extension class of a center infrastructure
-     * @return
-     * @since 2.7.8
      */
     private boolean isUsedRegistryAsCenter(
-            RegistryConfig registryConfig,
-            Supplier<Boolean> usedRegistryAsCenter,
-            String centerType,
-            Class<?> extensionClass) {
+            RegistryConfig registryConfig, Supplier<Boolean> usedRegistryAsCenter,
+            String centerType, Class<?> extensionClass) {
         final boolean supported;
-
         Boolean configuredValue = usedRegistryAsCenter.get();
         if (configuredValue != null) { // If configured, take its value.
-            supported = configuredValue.booleanValue();
+            supported = configuredValue;
         } else { // Or check the extension existence
             String protocol = registryConfig.getProtocol();
             supported = supportsExtension(extensionClass, protocol);
@@ -582,7 +595,6 @@ public class DefaultApplicationDeployer extends AbstractDeployer<ApplicationMode
                         centerType));
             }
         }
-
         if (logger.isInfoEnabled()) {
             logger.info(format(
                     "The registry[%s] will be %s as the %s center",
@@ -669,21 +681,19 @@ public class DefaultApplicationDeployer extends AbstractDeployer<ApplicationMode
     }
 
     /**
-     * Start the bootstrap
-     *
-     * @return
+     * 启动组件
      */
     @Override
     public Future start() {
         synchronized (startLock) {
+            // 启动停止中或者启动停止了
             if (isStopping() || isStopped() || isFailed()) {
                 throw new IllegalStateException(getIdentifier() + " is stopping or stopped, can not start again");
             }
-
             try {
                 // maybe call start again after add new module, check if any new module
                 boolean hasPendingModule = hasPendingModule();
-
+                // 状态为starting
                 if (isStarting()) {
                     // currently, is starting, maybe both start by module and application
                     // if it has new modules, start them
@@ -693,24 +703,19 @@ public class DefaultApplicationDeployer extends AbstractDeployer<ApplicationMode
                     // if it is starting, reuse previous startFuture
                     return startFuture;
                 }
-
                 // if is started and no new module, just return
                 if ((isStarted() || isCompletion()) && !hasPendingModule) {
                     return CompletableFuture.completedFuture(false);
                 }
-
                 // pending -> starting : first start app
                 // started -> starting : re-start app
                 onStarting();
-
                 initialize();
-
                 doStart();
             } catch (Throwable e) {
                 onFailed(getIdentifier() + " start failure", e);
                 throw e;
             }
-
             return startFuture;
         }
     }
@@ -731,41 +736,21 @@ public class DefaultApplicationDeployer extends AbstractDeployer<ApplicationMode
         return startFuture;
     }
 
+    /**
+     * 启动应用
+     */
     private void doStart() {
         startModules();
-
-        // prepare application instance
-        //        prepareApplicationInstance();
-
-        // Ignore checking new module after start
-        //        executorRepository.getSharedExecutor().submit(() -> {
-        //            try {
-        //                while (isStarting()) {
-        //                    // notify when any module state changed
-        //                    synchronized (stateLock) {
-        //                        try {
-        //                            stateLock.wait(500);
-        //                        } catch (InterruptedException e) {
-        //                            // ignore
-        //                        }
-        //                    }
-        //
-        //                    // if has new module, do start again
-        //                    if (hasPendingModule()) {
-        //                        startModules();
-        //                    }
-        //                }
-        //            } catch (Throwable e) {
-        //                onFailed(getIdentifier() + " check start occurred an exception", e);
-        //            }
-        //        });
     }
 
+    /**
+     * 启动Module
+     */
     private void startModules() {
-        // ensure init and start internal module first
+        // 首先启动内部InternalModule#start
         prepareInternalModule();
-
         // filter and start pending modules, ignore new module during starting, throw exception of module start
+        // 启动Module
         for (ModuleModel moduleModel : applicationModel.getModuleModels()) {
             if (moduleModel.getDeployer().isPending()) {
                 moduleModel.getDeployer().start();
@@ -802,6 +787,9 @@ public class DefaultApplicationDeployer extends AbstractDeployer<ApplicationMode
         doExportMetadataService();
     }
 
+    /**
+     * 准备内部的Module
+     */
     public void prepareInternalModule() {
         if (hasPreparedInternalModule) {
             return;
@@ -810,13 +798,12 @@ public class DefaultApplicationDeployer extends AbstractDeployer<ApplicationMode
             if (hasPreparedInternalModule) {
                 return;
             }
-
             // start internal module
             ModuleDeployer internalModuleDeployer =
                     applicationModel.getInternalModule().getDeployer();
             if (!internalModuleDeployer.isCompletion()) {
                 Future future = internalModuleDeployer.start();
-                // wait for internal module startup
+                // 等待内部Module启动完成
                 try {
                     future.get(5, TimeUnit.SECONDS);
                     hasPreparedInternalModule = true;
@@ -881,88 +868,93 @@ public class DefaultApplicationDeployer extends AbstractDeployer<ApplicationMode
         return false;
     }
 
+    /**
+     * 动态配置：拉取配置中心全局配置 应用级别配置
+     */
     private DynamicConfiguration prepareEnvironment(ConfigCenterConfig configCenter) {
-        if (configCenter.isValid()) {
-            if (!configCenter.checkOrUpdateInitialized(true)) {
+        if(!configCenter.isValid()){
+            return null;
+        }
+        if (!configCenter.checkOrUpdateInitialized(true)) {
+            return null;
+        }
+        // 获取动态配置类
+        DynamicConfiguration dynamicConfiguration;
+        try {
+            dynamicConfiguration = getDynamicConfiguration(configCenter.toUrl());
+        } catch (Exception e) {
+            if (!configCenter.isCheck()) {
+                logger.warn(
+                        CONFIG_FAILED_INIT_CONFIG_CENTER,
+                        "",
+                        "",
+                        "The configuration center failed to initialize",
+                        e);
+                configCenter.setInitialized(false);
                 return null;
+            } else {
+                throw new IllegalStateException(e);
             }
-
-            DynamicConfiguration dynamicConfiguration;
-            try {
-                dynamicConfiguration = getDynamicConfiguration(configCenter.toUrl());
-            } catch (Exception e) {
-                if (!configCenter.isCheck()) {
-                    logger.warn(
-                            CONFIG_FAILED_INIT_CONFIG_CENTER,
-                            "",
-                            "",
-                            "The configuration center failed to initialize",
-                            e);
-                    configCenter.setInitialized(false);
-                    return null;
-                } else {
-                    throw new IllegalStateException(e);
-                }
+        }
+        ApplicationModel applicationModel = getApplicationModel();
+        // 配置中心的配置文件内容
+        if (StringUtils.isNotEmpty(configCenter.getConfigFile())) {
+            // 拉取到全局配置
+            String configContent =
+                    dynamicConfiguration.getProperties(configCenter.getConfigFile(), configCenter.getGroup());
+            if (StringUtils.isNotEmpty(configContent)) {
+                logger.info(String.format(
+                        "Got global remote configuration from config center with key-%s and group-%s: \n %s",
+                        configCenter.getConfigFile(), configCenter.getGroup(), configContent));
             }
-            ApplicationModel applicationModel = getApplicationModel();
-
-            if (StringUtils.isNotEmpty(configCenter.getConfigFile())) {
-                String configContent =
-                        dynamicConfiguration.getProperties(configCenter.getConfigFile(), configCenter.getGroup());
-                if (StringUtils.isNotEmpty(configContent)) {
-                    logger.info(String.format(
-                            "Got global remote configuration from config center with key-%s and group-%s: \n %s",
-                            configCenter.getConfigFile(), configCenter.getGroup(), configContent));
-                }
-                String appGroup = "";
-                String appConfigContent = null;
-                String appConfigFile = null;
-                Optional<ApplicationConfig> applicationOptional = getApplication();
-                if (applicationOptional.isPresent()) {
-                    appGroup = applicationOptional.get().getName();
-                    if (isNotEmpty(appGroup)) {
-                        appConfigFile = isNotEmpty(configCenter.getAppConfigFile())
-                                ? configCenter.getAppConfigFile()
-                                : configCenter.getConfigFile();
-                        appConfigContent = dynamicConfiguration.getProperties(appConfigFile, appGroup);
-                        if (StringUtils.isNotEmpty(appConfigContent)) {
-                            logger.info(String.format(
-                                    "Got application specific remote configuration from config center with key %s and group %s: \n %s",
-                                    appConfigFile, appGroup, appConfigContent));
-                        }
+            // 应用程序名字
+            String appGroup = "";
+            String appConfigContent = null;
+            String appConfigFile = null;
+            Optional<ApplicationConfig> applicationOptional = getApplication();
+            if (applicationOptional.isPresent()) {
+                appGroup = applicationOptional.get().getName();
+                if (isNotEmpty(appGroup)) {
+                    appConfigFile = isNotEmpty(configCenter.getAppConfigFile())
+                            ? configCenter.getAppConfigFile()
+                            : configCenter.getConfigFile();
+                    // 拉取到应用级别配置，group为应用程序的名称
+                    appConfigContent = dynamicConfiguration.getProperties(appConfigFile, appGroup);
+                    if (StringUtils.isNotEmpty(appConfigContent)) {
+                        logger.info(String.format(
+                                "Got application specific remote configuration from config center with key %s and group %s: \n %s",
+                                appConfigFile, appGroup, appConfigContent));
                     }
                 }
-                try {
-                    Map<String, String> configMap = parseProperties(configContent);
-                    Map<String, String> appConfigMap = parseProperties(appConfigContent);
-
-                    environment.updateExternalConfigMap(configMap);
-                    environment.updateAppExternalConfigMap(appConfigMap);
-
-                    // Add metrics
+            }
+            try {
+                Map<String, String> configMap = parseProperties(configContent);
+                Map<String, String> appConfigMap = parseProperties(appConfigContent);
+                // 更新配置
+                environment.updateExternalConfigMap(configMap);
+                environment.updateAppExternalConfigMap(appConfigMap);
+                // Add metrics
+                MetricsEventBus.publish(ConfigCenterEvent.toChangeEvent(
+                        applicationModel,
+                        configCenter.getConfigFile(),
+                        configCenter.getGroup(),
+                        configCenter.getProtocol(),
+                        ConfigChangeType.ADDED.name(),
+                        configMap.size()));
+                if (isNotEmpty(appGroup)) {
                     MetricsEventBus.publish(ConfigCenterEvent.toChangeEvent(
                             applicationModel,
-                            configCenter.getConfigFile(),
-                            configCenter.getGroup(),
+                            appConfigFile,
+                            appGroup,
                             configCenter.getProtocol(),
                             ConfigChangeType.ADDED.name(),
-                            configMap.size()));
-                    if (isNotEmpty(appGroup)) {
-                        MetricsEventBus.publish(ConfigCenterEvent.toChangeEvent(
-                                applicationModel,
-                                appConfigFile,
-                                appGroup,
-                                configCenter.getProtocol(),
-                                ConfigChangeType.ADDED.name(),
-                                appConfigMap.size()));
-                    }
-                } catch (IOException e) {
-                    throw new IllegalStateException("Failed to parse configurations from Config Center.", e);
+                            appConfigMap.size()));
                 }
+            } catch (IOException e) {
+                throw new IllegalStateException("Failed to parse configurations from Config Center.", e);
             }
-            return dynamicConfiguration;
         }
-        return null;
+        return dynamicConfiguration;
     }
 
     /**
@@ -974,9 +966,8 @@ public class DefaultApplicationDeployer extends AbstractDeployer<ApplicationMode
      */
     private DynamicConfiguration getDynamicConfiguration(URL connectionURL) {
         String protocol = connectionURL.getProtocol();
-
-        DynamicConfigurationFactory factory =
-                ConfigurationUtils.getDynamicConfigurationFactory(applicationModel, protocol);
+        DynamicConfigurationFactory factory = ConfigurationUtils
+                .getDynamicConfigurationFactory(applicationModel, protocol);
         return factory.getDynamicConfiguration(connectionURL);
     }
 
@@ -1174,7 +1165,6 @@ public class DefaultApplicationDeployer extends AbstractDeployer<ApplicationMode
     @Override
     public void notifyModuleChanged(ModuleModel moduleModel, DeployState state) {
         checkState(moduleModel, state);
-
         // notify module state changed or module changed
         synchronized (stateLock) {
             stateLock.notifyAll();
@@ -1280,6 +1270,9 @@ public class DefaultApplicationDeployer extends AbstractDeployer<ApplicationMode
         return DeployState.UNKNOWN;
     }
 
+    /**
+     * 通知观察者 initialize
+     */
     private void onInitialize() {
         for (DeployListener<ApplicationModel> listener : listeners) {
             try {

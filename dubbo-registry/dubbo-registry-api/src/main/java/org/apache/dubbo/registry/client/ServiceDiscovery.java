@@ -30,9 +30,13 @@ import static org.apache.dubbo.common.constants.CommonConstants.REGISTRY_DELAY_N
 
 /**
  * Defines the common operations of Service Discovery, extended and loaded by ServiceDiscoveryFactory
+ * 服务发现机制
  */
 public interface ServiceDiscovery extends RegistryService, Prioritized {
 
+    /**
+     * 服务注册
+     */
     void register() throws RuntimeException;
 
     void update() throws RuntimeException;
@@ -41,31 +45,31 @@ public interface ServiceDiscovery extends RegistryService, Prioritized {
 
     /**
      * Gets all service names
-     *
-     * @return non-null read-only {@link Set}
+     * 获取所有服务app名称
      */
     Set<String> getServices();
 
+    /**
+     * 获取app服务实例
+     */
     List<ServiceInstance> getInstances(String serviceName) throws NullPointerException;
 
-    default void addServiceInstancesChangedListener(ServiceInstancesChangedListener listener)
-            throws NullPointerException, IllegalArgumentException {}
+    ServiceInstance getLocalInstance();
 
     /**
-     * unsubscribe to instance change event.
-     *
-     * @param listener
-     * @throws IllegalArgumentException
+     * 添加服务实例监听器
      */
-    default void removeServiceInstancesChangedListener(ServiceInstancesChangedListener listener)
-            throws IllegalArgumentException {}
+    default void addServiceInstancesChangedListener(ServiceInstancesChangedListener listener) throws NullPointerException, IllegalArgumentException {}
+
+    default void removeServiceInstancesChangedListener(ServiceInstancesChangedListener listener) throws IllegalArgumentException {}
 
     default ServiceInstancesChangedListener createListener(Set<String> serviceNames) {
         return new ServiceInstancesChangedListener(serviceNames, this);
     }
 
-    ServiceInstance getLocalInstance();
-
+    /**
+     * 元数据
+     */
     MetadataInfo getLocalMetadata();
 
     default MetadataInfo getLocalMetadata(String revision) {
@@ -78,8 +82,6 @@ public interface ServiceDiscovery extends RegistryService, Prioritized {
 
     /**
      * Destroy the {@link ServiceDiscovery}
-     *
-     * @throws Exception If met with error
      */
     void destroy() throws Exception;
 
@@ -102,8 +104,6 @@ public interface ServiceDiscovery extends RegistryService, Prioritized {
 
     /**
      * A human-readable description of the implementation
-     *
-     * @return The description.
      */
     @Override
     String toString();

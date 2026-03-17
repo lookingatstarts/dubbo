@@ -29,10 +29,14 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
+ * Instantiation：实例化
  * Interface to create instance for specify type, using both in {@link ExtensionLoader} and {@link ScopeBeanFactory}.
  */
 public class InstantiationStrategy {
 
+    /**
+     * 获取ScopeModel值
+     */
     private final ScopeModelAccessor scopeModelAccessor;
 
     public InstantiationStrategy() {
@@ -43,19 +47,19 @@ public class InstantiationStrategy {
         this.scopeModelAccessor = scopeModelAccessor;
     }
 
+    /**
+     * 优先使用含有ScopeModel参数的构造方法进行实例化
+     */
     @SuppressWarnings("unchecked")
     public <T> T instantiate(Class<T> type) throws ReflectiveOperationException {
-
         // should not use default constructor directly, maybe also has another constructor matched scope model arguments
         // 1. try to get default constructor
         Constructor<T> defaultConstructor = null;
         try {
             defaultConstructor = type.getConstructor();
-        } catch (NoSuchMethodException e) {
-            // ignore no default constructor
+        } catch (NoSuchMethodException ignore) {
         }
-
-        // 2. use matched constructor if found
+        // 2. use matched constructor if found 含有ScopeModel参数的构造方法
         List<Constructor<?>> matchedConstructors = new ArrayList<>();
         Constructor<?>[] declaredConstructors = type.getConstructors();
         for (Constructor<?> constructor : declaredConstructors) {
@@ -67,11 +71,9 @@ public class InstantiationStrategy {
         if (defaultConstructor != null) {
             matchedConstructors.remove(defaultConstructor);
         }
-
         // match order:
         // 1. the only matched constructor with parameters
         // 2. default constructor if absent
-
         Constructor<?> targetConstructor;
         if (matchedConstructors.size() > 1) {
             throw new IllegalArgumentException("Expect only one but found " + matchedConstructors.size()
@@ -84,7 +86,6 @@ public class InstantiationStrategy {
         } else {
             throw new IllegalArgumentException("None matched constructor was found for type: " + type.getName());
         }
-
         // create instance with arguments
         Class<?>[] parameterTypes = targetConstructor.getParameterTypes();
         Object[] args = new Object[parameterTypes.length];
@@ -103,6 +104,9 @@ public class InstantiationStrategy {
         return true;
     }
 
+    /**
+     * 构造方法上是否ScopeModel参数
+     */
     private boolean isSupportedConstructorParameterType(Class<?> parameterType) {
         return ScopeModel.class.isAssignableFrom(parameterType);
     }

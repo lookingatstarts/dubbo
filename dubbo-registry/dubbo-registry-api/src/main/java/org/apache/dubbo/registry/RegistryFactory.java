@@ -25,7 +25,7 @@ import static org.apache.dubbo.common.extension.ExtensionScope.APPLICATION;
 
 /**
  * RegistryFactory. (SPI, Singleton, ThreadSafe)
- *
+ * 注册中心工厂类
  * @see org.apache.dubbo.registry.support.AbstractRegistryFactory
  */
 @SPI(scope = APPLICATION)

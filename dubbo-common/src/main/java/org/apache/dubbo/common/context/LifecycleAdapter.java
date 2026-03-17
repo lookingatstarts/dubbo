@@ -16,6 +16,9 @@
  */
 package org.apache.dubbo.common.context;
 
+/**
+ * 适配器模式：提供默认实现
+ */
 public abstract class LifecycleAdapter implements Lifecycle {
 
     @Override

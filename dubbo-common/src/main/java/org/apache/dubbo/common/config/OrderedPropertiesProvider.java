@@ -24,21 +24,17 @@ import java.util.Properties;
 /**
  *
  * The smaller value, the higher priority
- *
+ * module级别使用
  */
 @SPI(scope = ExtensionScope.MODULE)
 public interface OrderedPropertiesProvider {
     /**
-     * order
-     *
-     * @return
+     * order 顺序
      */
     int priority();
 
     /**
      * load the properties
-     *
-     * @return
      */
     Properties initProperties();
 }

@@ -37,9 +37,9 @@ public interface FieldUtils {
     static Field getDeclaredField(Class<?> declaredClass, String fieldName) {
         try {
             Field[] fields = declaredClass.getDeclaredFields();
-            for (int i = 0; i < fields.length; i++) {
-                if (fields[i].getName().equals(fieldName)) {
-                    return fields[i];
+            for (Field field : fields) {
+                if (field.getName().equals(fieldName)) {
+                    return field;
                 }
             }
             return null;
@@ -112,6 +112,7 @@ public interface FieldUtils {
             }
             value = field.get(object);
         } catch (IllegalAccessException ignored) {
+
         } finally {
             field.setAccessible(accessible);
         }

@@ -19,6 +19,7 @@ package org.apache.dubbo.metrics.model.key;
 import org.apache.dubbo.common.utils.Assert;
 
 public class TypeWrapper {
+
     private final MetricsLevel level;
     private final MetricsKey postType;
     private final MetricsKey finishType;

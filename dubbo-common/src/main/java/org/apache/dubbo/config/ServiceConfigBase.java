@@ -163,6 +163,9 @@ public abstract class ServiceConfigBase<T> extends AbstractServiceConfig {
                 + "]";
     }
 
+    /**
+     * 获取contextPath的值
+     */
     public Optional<String> getContextPath(ProtocolConfig protocolConfig) {
         String contextPath = protocolConfig.getContextpath();
         if (StringUtils.isEmpty(contextPath) && provider != null) {
@@ -178,7 +181,9 @@ public abstract class ServiceConfigBase<T> extends AbstractServiceConfig {
     @Override
     protected void preProcessRefresh() {
         super.preProcessRefresh();
+        // 将providerId转Provider
         convertProviderIdToProvider();
+        // 如果Provider未设置，使用默认的Provider
         if (provider == null) {
             provider = getModuleConfigManager()
                     .getDefaultProvider()
@@ -234,6 +239,9 @@ public abstract class ServiceConfigBase<T> extends AbstractServiceConfig {
         }
     }
 
+    /**
+     * 将providerId转换成Provider对象
+     */
     protected void convertProviderIdToProvider() {
         if (provider == null && StringUtils.hasText(providerIds)) {
             provider = getModuleConfigManager()
@@ -275,9 +283,9 @@ public abstract class ServiceConfigBase<T> extends AbstractServiceConfig {
             return GenericService.class;
         }
         try {
+            // 加载类
             if (StringUtils.isNotEmpty(interfaceName)) {
-                interfaceClass = Class.forName(
-                        interfaceName, true, Thread.currentThread().getContextClassLoader());
+                interfaceClass = Class.forName(interfaceName, true, Thread.currentThread().getContextClassLoader());
             }
         } catch (ClassNotFoundException t) {
             throw new IllegalStateException(t.getMessage(), t);
@@ -420,12 +428,12 @@ public abstract class ServiceConfigBase<T> extends AbstractServiceConfig {
         if (shouldExportAsync == null) {
             shouldExportAsync = provider != null && provider.getExportAsync() != null && provider.getExportAsync();
         }
-
         return shouldExportAsync;
     }
 
     /**
      * export service and auto start application instance
+     * 暴露服务
      */
     public final void export() {
         export(RegisterTypeEnum.AUTO_REGISTER);

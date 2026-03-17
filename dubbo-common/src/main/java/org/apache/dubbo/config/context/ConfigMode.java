@@ -17,17 +17,22 @@
 package org.apache.dubbo.config.context;
 
 /**
- * Config processing mode for unique config type, e.g. ApplicationConfig, ModuleConfig, MonitorConfig, SslConfig, MetricsConfig
+ * Config processing mode for unique config type,
+ * e.g. ApplicationConfig, ModuleConfig, MonitorConfig, SslConfig, MetricsConfig
  * @see ConfigManager#uniqueConfigTypes
  */
 public enum ConfigMode {
     /**
-     * Strict mode: accept only one config for unique config type, throw exceptions if found more than one config for a unique config type.
+     * Strict mode:
+     * accept only one config for unique config type,
+     * throw exceptions if found more than one config for a unique config type.
+     * 抛出异常
      */
     STRICT,
 
     /**
      * Override mode: accept last config, override previous config
+     * 用新配置覆盖旧配置
      */
     OVERRIDE,
 

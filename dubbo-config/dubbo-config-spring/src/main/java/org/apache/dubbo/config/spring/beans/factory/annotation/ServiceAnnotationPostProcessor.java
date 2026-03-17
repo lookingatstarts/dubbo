@@ -103,13 +103,10 @@ import static org.springframework.util.ClassUtils.resolveClassName;
  * @see BeanDefinitionRegistryPostProcessor
  * @since 2.7.7
  */
-public class ServiceAnnotationPostProcessor
-        implements BeanDefinitionRegistryPostProcessor,
-                EnvironmentAware,
-                ResourceLoaderAware,
+public class ServiceAnnotationPostProcessor implements BeanDefinitionRegistryPostProcessor,
+                EnvironmentAware, ResourceLoaderAware,
                 BeanClassLoaderAware,
-                ApplicationContextAware,
-                InitializingBean {
+                ApplicationContextAware, InitializingBean {
 
     public static final String BEAN_NAME = "dubboServiceAnnotationPostProcessor";
 

@@ -17,7 +17,7 @@
 package org.apache.dubbo.rpc.model;
 
 /**
- * An interface to inject FrameworkModel/ApplicationModel/ModuleModel for SPI extensions and internal beans.
+ * ScopeModel装配器
  */
 public interface ScopeModelAware {
 

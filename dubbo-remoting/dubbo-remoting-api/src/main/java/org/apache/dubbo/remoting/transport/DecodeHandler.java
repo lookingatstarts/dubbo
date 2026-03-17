@@ -27,6 +27,10 @@ import org.apache.dubbo.remoting.exchange.Response;
 
 import static org.apache.dubbo.common.constants.LoggerCodeConstants.TRANSPORT_FAILED_DECODE;
 
+/**
+ * 解码 Codec反序列化到Request/Response
+ * 它们内部RpcInvocation Result对象支持在业务线程反序列，减少占用netty io线程的时间
+ */
 public class DecodeHandler extends AbstractChannelHandlerDelegate {
 
     private static final ErrorTypeAwareLogger log = LoggerFactory.getErrorTypeAwareLogger(DecodeHandler.class);
@@ -35,28 +39,31 @@ public class DecodeHandler extends AbstractChannelHandlerDelegate {
         super(handler);
     }
 
+    /**
+     * 包装器设计模式：Decode只增强received方法
+     */
     @Override
     public void received(Channel channel, Object message) throws RemotingException {
         if (message instanceof Decodeable) {
             decode(message);
         }
-
         if (message instanceof Request) {
             decode(((Request) message).getData());
         }
-
         if (message instanceof Response) {
             decode(((Response) message).getResult());
         }
-
         handler.received(channel, message);
     }
 
+    /**
+     * 安装
+     * @param message
+     */
     private void decode(Object message) {
         if (!(message instanceof Decodeable)) {
             return;
         }
-
         try {
             ((Decodeable) message).decode();
             if (log.isDebugEnabled()) {

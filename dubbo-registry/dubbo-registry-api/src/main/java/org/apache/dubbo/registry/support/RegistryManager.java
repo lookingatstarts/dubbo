@@ -41,22 +41,21 @@ import static org.apache.dubbo.common.constants.LoggerCodeConstants.REGISTRY_FAI
 
 /**
  * Application Level, used to collect Registries
+ * 收集注册中心
  */
 public class RegistryManager {
+
     private static final ErrorTypeAwareLogger LOGGER = LoggerFactory.getErrorTypeAwareLogger(RegistryManager.class);
 
     private ApplicationModel applicationModel;
-
     /**
      * Registry Collection Map<RegistryAddress, Registry>
      */
     private final Map<String, Registry> registries = new ConcurrentHashMap<>();
-
     /**
      * The lock for the acquisition process of the registry
      */
     protected final ReentrantLock lock = new ReentrantLock();
-
     private final AtomicBoolean destroyed = new AtomicBoolean(false);
 
     public RegistryManager(ApplicationModel applicationModel) {

@@ -41,19 +41,16 @@ public class JaketConfigurationUtils {
             if (StringUtils.isNotEmpty(value)) {
                 includedInterfacePackages = value.split(",");
             }
-
             value = props.getProperty("included_type_packages");
             if (StringUtils.isNotEmpty(value)) {
                 includedTypePackages = value.split(",");
             }
-
             value = props.getProperty("closed_types");
             if (StringUtils.isNotEmpty(value)) {
                 closedTypes = value.split(",");
             }
 
-        } catch (Throwable e) {
-            // Ignore it.
+        } catch (Throwable ignore) {
         }
     }
 
@@ -75,19 +72,16 @@ public class JaketConfigurationUtils {
         if (includedTypePackages == null || includedTypePackages.length == 0) {
             return false;
         }
-
         for (String packagePrefix : includedTypePackages) {
             if (clazz.getCanonicalName().startsWith(packagePrefix)) {
                 return false;
             }
         }
-
         return true;
     }
 
     public static boolean needAnalyzing(Class<?> clazz) {
         String canonicalName = clazz.getCanonicalName();
-
         if (closedTypes != null && closedTypes.length > 0) {
             for (String type : closedTypes) {
                 if (canonicalName.startsWith(type)) {

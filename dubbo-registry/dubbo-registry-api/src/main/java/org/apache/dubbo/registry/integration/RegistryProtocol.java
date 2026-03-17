@@ -248,12 +248,10 @@ public class RegistryProtocol implements Protocol, ScopeModelAware {
                             UrlUtils.isServiceDiscoveryURL(u) ? u.getParameter(REGISTRY_KEY) : u.getProtocol()))
                     .filter(StringUtils::isNotEmpty)
                     .orElse("unknown");
+            RegistryEvent event = RegistryEvent.toRsEvent(registeredProviderUrl.getApplicationModel(),
+                    registeredProviderUrl.getServiceKey(), 1, Collections.singletonList(registryName));
             MetricsEventBus.post(
-                    RegistryEvent.toRsEvent(
-                            registeredProviderUrl.getApplicationModel(),
-                            registeredProviderUrl.getServiceKey(),
-                            1,
-                            Collections.singletonList(registryName)),
+                 event,
                     () -> {
                         registry.register(registeredProviderUrl);
                         return null;
@@ -268,12 +266,17 @@ public class RegistryProtocol implements Protocol, ScopeModelAware {
         model.addStatedUrl(new ProviderModel.RegisterStatedURL(registeredProviderUrl, registryUrl, registered));
     }
 
+    /**
+     * Wrapper:
+     * @param originInvoker Service invoker
+     * @return
+     * @param <T>
+     * @throws RpcException
+     */
     @Override
     public <T> Exporter<T> export(final Invoker<T> originInvoker) throws RpcException {
         URL registryUrl = getRegistryUrl(originInvoker);
-        // url to export locally
         URL providerUrl = getProviderUrl(originInvoker);
-
         // Subscribe the override data
         // FIXME When the provider subscribes, it will affect the scene : a certain JVM exposes the service and call
         //  the same service. Because the subscribed is cached key with the name of the service, it causes the
@@ -282,14 +285,15 @@ public class RegistryProtocol implements Protocol, ScopeModelAware {
         final OverrideListener overrideSubscribeListener = new OverrideListener(overrideSubscribeUrl, originInvoker);
         ConcurrentHashMap<URL, Set<NotifyListener>> overrideListeners =
                 getProviderConfigurationListener(overrideSubscribeUrl).getOverrideListeners();
-        ConcurrentHashMapUtils.computeIfAbsent(overrideListeners, overrideSubscribeUrl, k -> new ConcurrentHashSet<>())
+        ConcurrentHashMapUtils
+                .computeIfAbsent(overrideListeners, overrideSubscribeUrl, k -> new ConcurrentHashSet<>())
                 .add(overrideSubscribeListener);
 
         providerUrl = overrideUrlWithConfig(providerUrl, overrideSubscribeListener);
         // export invoker
         final ExporterChangeableWrapper<T> exporter = doLocalExport(originInvoker, providerUrl);
 
-        // url to registry
+        // 获取注册中心
         final Registry registry = getRegistry(registryUrl);
         final URL registeredProviderUrl = customizeURL(providerUrl, registryUrl);
 
@@ -298,15 +302,12 @@ public class RegistryProtocol implements Protocol, ScopeModelAware {
         if (register) {
             register(registry, registeredProviderUrl);
         }
-
         // register stated url on provider model
         registerStatedUrl(registryUrl, registeredProviderUrl, register);
-
         exporter.setRegisterUrl(registeredProviderUrl);
         exporter.setSubscribeUrl(overrideSubscribeUrl);
         exporter.setNotifyListener(overrideSubscribeListener);
         exporter.setRegistered(register);
-
         ApplicationModel applicationModel = getApplicationModel(providerUrl.getScopeModel());
         if (applicationModel
                 .modelEnvironment()
@@ -317,7 +318,6 @@ public class RegistryProtocol implements Protocol, ScopeModelAware {
                 registry.subscribe(overrideSubscribeUrl, overrideSubscribeListener);
             }
         }
-
         notifyExport(exporter);
         // Ensure that a new exporter instance is returned every time export
         return new DestroyableExporter<>(exporter);
@@ -350,7 +350,6 @@ public class RegistryProtocol implements Protocol, ScopeModelAware {
         String providerUrlKey = getProviderUrlKey(originInvoker);
         String registryUrlKey = getRegistryUrlKey(originInvoker);
         Invoker<?> invokerDelegate = new InvokerDelegate<>(originInvoker, providerUrl);
-
         ReferenceCountExporter<?> exporter =
                 exporterFactory.createExporter(providerUrlKey, () -> protocol.export(invokerDelegate));
         return (ExporterChangeableWrapper<T>) ConcurrentHashMapUtils.computeIfAbsent(
@@ -475,9 +474,7 @@ public class RegistryProtocol implements Protocol, ScopeModelAware {
 
     /**
      * Get an instance of registry based on the address of invoker
-     *
-     * @param registryUrl
-     * @return
+     * 获取注册中心
      */
     protected Registry getRegistry(final URL registryUrl) {
         RegistryFactory registryFactory = ScopeModelUtil.getExtensionLoader(
@@ -523,15 +520,12 @@ public class RegistryProtocol implements Protocol, ScopeModelAware {
 
     /**
      * Get the address of the providerUrl through the url of the invoker
-     *
-     * @param originInvoker
-     * @return
+     * 获取注册到注册中心的url
      */
     private URL getProviderUrl(final Invoker<?> originInvoker) {
         Object providerURL = originInvoker.getUrl().getAttribute(EXPORT_KEY);
         if (!(providerURL instanceof URL)) {
-            throw new IllegalArgumentException("The registry export url is null! registry: "
-                    + originInvoker.getUrl().getAddress());
+            throw new IllegalArgumentException("The registry export url is null! registry: " + originInvoker.getUrl().getAddress());
         }
         return (URL) providerURL;
     }
@@ -560,7 +554,6 @@ public class RegistryProtocol implements Protocol, ScopeModelAware {
         if (RegistryService.class.equals(type)) {
             return proxyFactory.getInvoker((T) registry, type, url);
         }
-
         // group="a,b" or group="*"
         Map<String, String> qs = (Map<String, String>) url.getAttribute(REFER_KEY);
         String group = qs.get(GROUP_KEY);
@@ -779,7 +772,7 @@ public class RegistryProtocol implements Protocol, ScopeModelAware {
 
     private static class DestroyableExporter<T> implements Exporter<T> {
 
-        private Exporter<T> exporter;
+        private final Exporter<T> exporter;
 
         public DestroyableExporter(Exporter<T> exporter) {
             this.exporter = exporter;
@@ -815,7 +808,6 @@ public class RegistryProtocol implements Protocol, ScopeModelAware {
     private class OverrideListener implements NotifyListener {
         private final URL subscribeUrl;
         private final Invoker originInvoker;
-
         private List<Configurator> configurators;
 
         public OverrideListener(URL subscribeUrl, Invoker originalInvoker) {

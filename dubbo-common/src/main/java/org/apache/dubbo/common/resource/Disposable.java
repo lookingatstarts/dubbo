@@ -18,6 +18,7 @@ package org.apache.dubbo.common.resource;
 
 /**
  * An interface for destroying resources
+ * 关闭资源
  */
 public interface Disposable {
 

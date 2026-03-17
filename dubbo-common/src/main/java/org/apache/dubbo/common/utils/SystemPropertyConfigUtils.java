@@ -24,7 +24,10 @@ import java.util.Set;
 
 public class SystemPropertyConfigUtils {
 
-    private static Set<String> systemProperties = new HashSet<>();
+    /**
+     * dubbo支持的Property配置key
+     */
+    private static final Set<String> systemProperties = new HashSet<>();
 
     static {
         Class<?>[] classes = new Class[] {
@@ -36,7 +39,6 @@ public class SystemPropertyConfigUtils {
             Field[] fields = clazz.getDeclaredFields();
             for (Field field : fields) {
                 try {
-                    assert systemProperties != null;
                     Object value = field.get(null);
                     if (value instanceof String) {
                         systemProperties.add((String) value);
@@ -59,8 +61,7 @@ public class SystemPropertyConfigUtils {
         if (containsKey(key)) {
             return System.getProperty(key);
         } else {
-            throw new IllegalStateException(String.format(
-                    "System property [%s] does not define in org.apache.dubbo.common.constants.CommonConstants", key));
+            throw new IllegalStateException(String.format("System property [%s] does not define in org.apache.dubbo.common.constants.CommonConstants", key));
         }
     }
 
@@ -74,10 +75,9 @@ public class SystemPropertyConfigUtils {
     public static String getSystemProperty(String key, String defaultValue) {
         if (containsKey(key)) {
             return System.getProperty(key, defaultValue);
-        } else {
-            throw new IllegalStateException(String.format(
-                    "System property [%s] does not define in org.apache.dubbo.common.constants.CommonConstants", key));
         }
+        throw new IllegalStateException(String.format(
+                "System property [%s] does not define in org.apache.dubbo.common.constants.CommonConstants", key));
     }
 
     /**
@@ -98,9 +98,6 @@ public class SystemPropertyConfigUtils {
 
     /**
      * Clear property of VM.
-     *
-     * @param key
-     * @return
      */
     public static String clearSystemProperty(String key) {
         if (containsKey(key)) {
@@ -111,12 +108,6 @@ public class SystemPropertyConfigUtils {
         }
     }
 
-    /**
-     * Check whether the key is valid.
-     *
-     * @param key
-     * @return
-     */
     private static boolean containsKey(String key) {
         return systemProperties.contains(key);
     }

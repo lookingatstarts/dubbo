@@ -16,14 +16,12 @@
  */
 package org.apache.dubbo.config.bootstrap;
 
-import org.apache.dubbo.common.config.Environment;
 import org.apache.dubbo.common.config.ReferenceCache;
 import org.apache.dubbo.common.deploy.ApplicationDeployer;
 import org.apache.dubbo.common.deploy.DeployListenerAdapter;
 import org.apache.dubbo.common.extension.ExtensionLoader;
 import org.apache.dubbo.common.logger.Logger;
 import org.apache.dubbo.common.logger.LoggerFactory;
-import org.apache.dubbo.common.threadpool.manager.ExecutorRepository;
 import org.apache.dubbo.common.utils.CollectionUtils;
 import org.apache.dubbo.common.utils.ConcurrentHashMapUtils;
 import org.apache.dubbo.config.ApplicationConfig;
@@ -73,37 +71,43 @@ import static java.util.Collections.singletonList;
  * <p>
  * Get singleton instance by calling static method {@link #getInstance()}.
  * Designed as singleton because some classes inside Dubbo, such as ExtensionLoader, are designed only for one instance per process.
+ * api方式手动启动dubbo
  *
  * @since 2.7.5
  */
 public final class DubboBootstrap {
 
     private static final String NAME = DubboBootstrap.class.getSimpleName();
-
     private static final Logger logger = LoggerFactory.getLogger(DubboBootstrap.class);
 
+    /**
+     * DubboBootstrap和ApplicationModel是一对一的关系
+     */
     private static final ConcurrentMap<ApplicationModel, DubboBootstrap> instanceMap = new ConcurrentHashMap<>();
+    /**
+     * 使用默认ApplicationModel创建的DubboBootstrap
+     */
     private static volatile DubboBootstrap instance;
 
-    private final AtomicBoolean awaited = new AtomicBoolean(false);
-
     private volatile BootstrapTakeoverMode takeoverMode = BootstrapTakeoverMode.AUTO;
-
     private final Lock lock = new ReentrantLock();
-
+    private final AtomicBoolean awaited = new AtomicBoolean(false);
     private final Condition condition = lock.newCondition();
-
-    private final ExecutorRepository executorRepository;
-
-    private final Environment environment;
-
+    /**
+     * 指定的Application
+     */
     private final ApplicationModel applicationModel;
-
+    /**
+     * ApplicationConfigManager
+     */
     private final ConfigManager configManager;
-
+    /**
+     * Application部署器
+     */
     private final ApplicationDeployer applicationDeployer;
 
     /**
+     * 每一个ApplicationModel都有一个DubboBootstrap
      * See {@link ApplicationModel} and {@link ExtensionLoader} for why DubboBootstrap is designed to be singleton.
      */
     public static DubboBootstrap getInstance() {
@@ -156,18 +160,19 @@ public final class DubboBootstrap {
         } else {
             instance = null;
         }
-
         ApplicationModel.reset();
     }
 
+    /**
+     * 创建Bootstrap对象
+     */
     private DubboBootstrap(ApplicationModel applicationModel) {
         this.applicationModel = applicationModel;
-        configManager = applicationModel.getApplicationConfigManager();
-        environment = applicationModel.modelEnvironment();
-
-        executorRepository = ExecutorRepository.getInstance(applicationModel);
-        applicationDeployer = applicationModel.getDeployer();
-        // listen deploy events
+        // 配置管理器
+        this.configManager = applicationModel.getApplicationConfigManager();
+        // application部署器
+        this.applicationDeployer = applicationModel.getDeployer();
+        // 部署监听器
         applicationDeployer.addDeployListener(new DeployListenerAdapter<ApplicationModel>() {
             @Override
             public void onStarted(ApplicationModel scopeModel) {
@@ -184,20 +189,27 @@ public final class DubboBootstrap {
                 notifyStopped(applicationModel);
             }
         });
-        // register DubboBootstrap bean
+        // 载ApplicationModel的BeanFactory中注册DubboBootStrap
         applicationModel.getBeanFactory().registerBean(this);
     }
 
+    /**
+     * 部署启动后，发布事件给spring容器
+     */
     private void notifyStarted(ApplicationModel applicationModel) {
         ExtensionLoader<DubboBootstrapStartStopListener> exts =
                 applicationModel.getExtensionLoader(DubboBootstrapStartStopListener.class);
         exts.getSupportedExtensionInstances().forEach(ext -> ext.onStart(DubboBootstrap.this));
     }
 
+    /**
+     * 部署停止了
+     */
     private void notifyStopped(ApplicationModel applicationModel) {
-        ExtensionLoader<DubboBootstrapStartStopListener> exts =
-                applicationModel.getExtensionLoader(DubboBootstrapStartStopListener.class);
-        exts.getSupportedExtensionInstances().forEach(ext -> ext.onStop(DubboBootstrap.this));
+        ExtensionLoader<DubboBootstrapStartStopListener> exts = applicationModel
+                .getExtensionLoader(DubboBootstrapStartStopListener.class);
+        exts.getSupportedExtensionInstances()
+                .forEach(ext -> ext.onStop(DubboBootstrap.this));
         executeMutually(() -> {
             awaited.set(true);
             condition.signalAll();
@@ -214,6 +226,7 @@ public final class DubboBootstrap {
 
     /**
      * Start dubbo application and wait for finish
+     * 启动dubbo
      */
     public DubboBootstrap start() {
         this.start(true);
@@ -222,11 +235,9 @@ public final class DubboBootstrap {
 
     /**
      * Start dubbo application
-     *
-     * @param wait If true, wait for startup to complete, or else no waiting.
-     * @return
      */
     public DubboBootstrap start(boolean wait) {
+        // 调用ApplicationDeployer启动
         Future future = applicationDeployer.start();
         if (wait) {
             try {
@@ -240,8 +251,7 @@ public final class DubboBootstrap {
 
     /**
      * Start dubbo application but no wait for finish.
-     *
-     * @return the future object
+     * 异步启动
      */
     public Future asyncStart() {
         return applicationDeployer.start();
@@ -249,9 +259,6 @@ public final class DubboBootstrap {
 
     /**
      * Stop dubbo application
-     *
-     * @return
-     * @throws IllegalStateException
      */
     public DubboBootstrap stop() throws IllegalStateException {
         destroy();
@@ -315,15 +322,15 @@ public final class DubboBootstrap {
     }
 
     /**
-     * Block current thread to be await.
-     *
-     * @return {@link DubboBootstrap}
+     * 阻塞当前线程进行等待
      */
     public DubboBootstrap await() {
         // if has been waited, no need to wait again, return immediately
+        // 如果等待过，不需要在再次等待，立即返回
         if (!awaited.get()) {
             if (!isStopped()) {
                 executeMutually(() -> {
+                    // 循环等待: 初始化为false，部署停止后为true
                     while (!awaited.get()) {
                         if (logger.isInfoEnabled()) {
                             logger.info(NAME + " awaiting ...");
@@ -353,6 +360,9 @@ public final class DubboBootstrap {
         }
     }
 
+    /**
+     * 获取ApplicationConfig配置
+     */
     public ApplicationConfig getApplication() {
         return configManager.getApplicationOrElseThrow();
     }
@@ -374,8 +384,9 @@ public final class DubboBootstrap {
         return configManager;
     }
 
-    // MetadataReportConfig correlative methods
-
+    /**
+     * 配置MetadataReport
+     */
     public DubboBootstrap metadataReport(Consumer<MetadataReportBuilder> consumerBuilder) {
         return metadataReport(null, consumerBuilder);
     }
@@ -395,93 +406,51 @@ public final class DubboBootstrap {
         if (CollectionUtils.isEmpty(metadataReportConfigs)) {
             return this;
         }
-
         configManager.addMetadataReports(metadataReportConfigs);
         return this;
     }
 
-    // {@link ApplicationConfig} correlative methods
-
     /**
-     * Set the name of application
-     *
-     * @param name the name of application
-     * @return current {@link DubboBootstrap} instance
+     * {@link ApplicationConfig} correlative methods
      */
     public DubboBootstrap application(String name) {
         return application(name, builder -> {
-            // DO NOTHING
+
         });
     }
 
-    /**
-     * Set the name of application and it's future build
-     *
-     * @param name            the name of application
-     * @param consumerBuilder {@link ApplicationBuilder}
-     * @return current {@link DubboBootstrap} instance
-     */
     public DubboBootstrap application(String name, Consumer<ApplicationBuilder> consumerBuilder) {
         ApplicationBuilder builder = createApplicationBuilder(name);
         consumerBuilder.accept(builder);
         return application(builder.build());
     }
 
-    /**
-     * Set the {@link ApplicationConfig}
-     *
-     * @param applicationConfig the {@link ApplicationConfig}
-     * @return current {@link DubboBootstrap} instance
-     */
     public DubboBootstrap application(ApplicationConfig applicationConfig) {
         applicationConfig.setScopeModel(applicationModel);
         configManager.setApplication(applicationConfig);
         return this;
     }
 
-    // {@link RegistryConfig} correlative methods
-
     /**
-     * Add an instance of {@link RegistryConfig}
-     *
-     * @param consumerBuilder the {@link Consumer} of {@link RegistryBuilder}
-     * @return current {@link DubboBootstrap} instance
+     * {@link RegistryConfig} correlative methods
      */
     public DubboBootstrap registry(Consumer<RegistryBuilder> consumerBuilder) {
         return registry(null, consumerBuilder);
     }
 
-    /**
-     * Add an instance of {@link RegistryConfig} with the specified ID
-     *
-     * @param id              the {@link RegistryConfig#getId() id}  of {@link RegistryConfig}
-     * @param consumerBuilder the {@link Consumer} of {@link RegistryBuilder}
-     * @return current {@link DubboBootstrap} instance
-     */
     public DubboBootstrap registry(String id, Consumer<RegistryBuilder> consumerBuilder) {
         RegistryBuilder builder = createRegistryBuilder(id);
         consumerBuilder.accept(builder);
-        return registry(builder.build());
+        RegistryConfig rc = builder.build();
+        return registry(rc);
     }
 
-    /**
-     * Add an instance of {@link RegistryConfig}
-     *
-     * @param registryConfig an instance of {@link RegistryConfig}
-     * @return current {@link DubboBootstrap} instance
-     */
     public DubboBootstrap registry(RegistryConfig registryConfig) {
         registryConfig.setScopeModel(applicationModel);
         configManager.addRegistry(registryConfig);
         return this;
     }
 
-    /**
-     * Add an instance of {@link RegistryConfig}
-     *
-     * @param registryConfigs the multiple instances of {@link RegistryConfig}
-     * @return current {@link DubboBootstrap} instance
-     */
     public DubboBootstrap registries(List<RegistryConfig> registryConfigs) {
         if (CollectionUtils.isEmpty(registryConfigs)) {
             return this;
@@ -490,7 +459,9 @@ public final class DubboBootstrap {
         return this;
     }
 
-    // {@link ProtocolConfig} correlative methods
+    /**
+     * {@link ProtocolConfig} correlative methods
+     */
     public DubboBootstrap protocol(Consumer<ProtocolBuilder> consumerBuilder) {
         return protocol(null, consumerBuilder);
     }
@@ -516,7 +487,10 @@ public final class DubboBootstrap {
         return this;
     }
 
-    // {@link ServiceConfig} correlative methods
+    /**
+     * {@link ServiceConfig} correlative methods
+     * ServiceConfig配置类存在ModuleConfigManager
+     */
     public <S> DubboBootstrap service(Consumer<ServiceBuilder<S>> consumerBuilder) {
         return service(null, consumerBuilder);
     }
@@ -552,7 +526,9 @@ public final class DubboBootstrap {
         return this;
     }
 
-    // {@link Reference} correlative methods
+    /**
+     * {@link ReferenceConfig} correlative methods
+     */
     public <S> DubboBootstrap reference(Consumer<ReferenceBuilder<S>> consumerBuilder) {
         return reference(null, consumerBuilder);
     }
@@ -587,7 +563,9 @@ public final class DubboBootstrap {
         return this;
     }
 
-    // {@link ProviderConfig} correlative methods
+    /**
+     * {@link ProviderConfig} correlative methods
+     */
     public DubboBootstrap provider(Consumer<ProviderBuilder> builderConsumer) {
         provider(null, builderConsumer);
         return this;
@@ -621,7 +599,9 @@ public final class DubboBootstrap {
         return this;
     }
 
-    // {@link ConsumerConfig} correlative methods
+    /**
+     * {@link ConsumerConfig} correlative methods
+     */
     public DubboBootstrap consumer(Consumer<ConsumerBuilder> builderConsumer) {
         return consumer(null, builderConsumer);
     }
@@ -653,6 +633,9 @@ public final class DubboBootstrap {
         return this;
     }
 
+    /**
+     * {@link MonitorConfig} correlative methods
+     */
     public DubboBootstrap module(ModuleConfig moduleConfig) {
         this.module(moduleConfig, applicationModel.getDefaultModule());
         return this;
@@ -663,9 +646,10 @@ public final class DubboBootstrap {
         moduleModel.getConfigManager().setModule(moduleConfig);
         return this;
     }
-    // module configs end
 
-    // {@link ConfigCenterConfig} correlative methods
+    /**
+     * {@link ConfigCenterConfig} correlative methods
+     */
     public DubboBootstrap configCenter(Consumer<ConfigCenterBuilder> consumerBuilder) {
         return configCenter(null, consumerBuilder);
     }
@@ -716,7 +700,7 @@ public final class DubboBootstrap {
         return this;
     }
 
-    /* serve for builder apis, begin */
+    /*---------------- serve for builder apis, begin---------------------- */
 
     private ApplicationBuilder createApplicationBuilder(String name) {
         return new ApplicationBuilder().name(name);
@@ -755,6 +739,9 @@ public final class DubboBootstrap {
     }
     /* serve for builder apis, end */
 
+    /**
+     * 创建Module
+     */
     public Module newModule() {
         return new Module(applicationModel.newModule());
     }
@@ -770,9 +757,12 @@ public final class DubboBootstrap {
         return this;
     }
 
+    /**
+     * 模块
+     */
     public class Module {
-        private ModuleModel moduleModel;
-        private DubboBootstrap bootstrap;
+        private final ModuleModel moduleModel;
+        private final DubboBootstrap bootstrap;
 
         public Module(ModuleModel moduleModel) {
             this.moduleModel = moduleModel;
@@ -792,7 +782,9 @@ public final class DubboBootstrap {
             return this;
         }
 
-        // {@link ServiceConfig} correlative methods
+        /**
+         * {@link ServiceConfig} correlative methods
+         */
         public <S> Module service(Consumer<ServiceBuilder<S>> consumerBuilder) {
             return service(null, consumerBuilder);
         }
@@ -816,7 +808,9 @@ public final class DubboBootstrap {
             return this;
         }
 
-        // {@link Reference} correlative methods
+        /**
+         * {@link ReferenceConfig} correlative methods
+         */
         public <S> Module reference(Consumer<ReferenceBuilder<S>> consumerBuilder) {
             return reference(null, consumerBuilder);
         }
@@ -840,7 +834,9 @@ public final class DubboBootstrap {
             return this;
         }
 
-        // {@link ProviderConfig} correlative methods
+        /**
+         * {@link ProviderConfig} correlative methods
+         */
         public Module provider(Consumer<ProviderBuilder> builderConsumer) {
             return provider(null, builderConsumer);
         }
@@ -864,7 +860,9 @@ public final class DubboBootstrap {
             return this;
         }
 
-        // {@link ConsumerConfig} correlative methods
+        /**
+         * {@link ConsumerConfig} correlative methods
+         */
         public Module consumer(Consumer<ConsumerBuilder> builderConsumer) {
             return consumer(null, builderConsumer);
         }

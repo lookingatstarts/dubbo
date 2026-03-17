@@ -31,9 +31,7 @@ public interface ThreadPool {
 
     /**
      * Thread pool
-     *
-     * @param url URL contains thread parameter
-     * @return thread pool
+     * key: threadpool
      */
     @Adaptive({THREADPOOL_KEY})
     Executor getExecutor(URL url);

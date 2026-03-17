@@ -21,6 +21,9 @@ import org.apache.dubbo.common.extension.ExtensionInjector;
 import org.apache.dubbo.common.extension.ExtensionLoader;
 import org.apache.dubbo.common.extension.SPI;
 
+/**
+ * spi 方式注入
+ */
 public class SpiExtensionInjector implements ExtensionInjector {
 
     private ExtensionAccessor extensionAccessor;
@@ -40,7 +43,7 @@ public class SpiExtensionInjector implements ExtensionInjector {
             return null;
         }
         if (!loader.getSupportedExtensions().isEmpty()) {
-            return loader.getAdaptiveExtension();
+            return loader.getAdaptiveExtension(); // 获取自适应类
         }
         return null;
     }

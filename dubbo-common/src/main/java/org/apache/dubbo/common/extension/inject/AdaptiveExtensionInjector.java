@@ -27,6 +27,9 @@ import java.util.Collections;
 import java.util.Objects;
 import java.util.stream.Collectors;
 
+/**
+ * 自适应类
+ */
 @Adaptive
 public class AdaptiveExtensionInjector implements ExtensionInjector, Lifecycle {
 
@@ -42,6 +45,7 @@ public class AdaptiveExtensionInjector implements ExtensionInjector, Lifecycle {
 
     @Override
     public void initialize() throws IllegalStateException {
+        // 获取到ExtensionInjector的实现类
         ExtensionLoader<ExtensionInjector> loader = extensionAccessor.getExtensionLoader(ExtensionInjector.class);
         injectors = loader.getSupportedExtensions().stream()
                 .map(loader::getExtension)

@@ -231,7 +231,6 @@ public class ReferenceConfig<T> extends ReferenceConfigBase<T> {
         if (destroyed) {
             throw new IllegalStateException("The invoker of ReferenceConfig(" + url + ") has already destroyed!");
         }
-
         if (ref == null) {
             if (getScopeModel().isLifeCycleManagedExternally()) {
                 // prepare model for reference
@@ -240,10 +239,8 @@ public class ReferenceConfig<T> extends ReferenceConfigBase<T> {
                 // ensure start module, compatible with old api usage
                 getScopeModel().getDeployer().start();
             }
-
             init(check);
         }
-
         return ref;
     }
 

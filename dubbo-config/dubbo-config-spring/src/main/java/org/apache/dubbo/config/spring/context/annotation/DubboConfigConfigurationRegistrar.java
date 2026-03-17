@@ -37,6 +37,7 @@ public class DubboConfigConfigurationRegistrar implements ImportBeanDefinitionRe
     @Override
     public void registerBeanDefinitions(AnnotationMetadata importingClassMetadata, BeanDefinitionRegistry registry) {
         // initialize dubbo beans
+        // 初始化dubbo组件bean
         DubboSpringInitializer.initialize(registry);
     }
 }

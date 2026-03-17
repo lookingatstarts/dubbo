@@ -273,11 +273,9 @@ public final class ConfigurationUtils {
         if (!prefix.endsWith(".")) {
             prefix += ".";
         }
-
         if (null == resultMap) {
             resultMap = new LinkedHashMap<>();
         }
-
         if (CollectionUtils.isNotEmptyMap(configMap)) {
             Map<String, V> copy;
             synchronized (configMap) {
@@ -286,13 +284,12 @@ public final class ConfigurationUtils {
             for (Map.Entry<String, V> entry : copy.entrySet()) {
                 String key = entry.getKey();
                 V val = entry.getValue();
-                if ((StringUtils.startsWithIgnoreCase(key, prefix)
-                                || StringUtils.startsWithIgnoreCase(key, StringUtils.toOSStyleKey(prefix)))
+                if ((StringUtils.startsWithIgnoreCase(key, prefix) || StringUtils.startsWithIgnoreCase(key, StringUtils.toOSStyleKey(prefix)))
                         && key.length() > prefix.length()
                         && !ConfigurationUtils.isEmptyValue(val)) {
-
                     String k = key.substring(prefix.length());
                     // convert camelCase/snake_case to kebab-case
+                    // 兼容配置项中的将驼峰/蛇形转风格的key 转 kebab-case
                     String newK = StringUtils.convertToSplitName(k, "-");
                     resultMap.putIfAbsent(newK, val);
                     if (!Objects.equals(k, newK)) {
@@ -301,7 +298,6 @@ public final class ConfigurationUtils {
                 }
             }
         }
-
         return resultMap;
     }
 
@@ -317,6 +313,9 @@ public final class ConfigurationUtils {
         return false;
     }
 
+    /**
+     * Map.keys 是否存在前缀prefix的配置
+     */
     public static <V extends Object> boolean hasSubProperties(Map<String, V> configMap, String prefix) {
         if (!prefix.endsWith(".")) {
             prefix += ".";
@@ -350,10 +349,6 @@ public final class ConfigurationUtils {
      * # result
      * configIds: ["registry1", "registry2"]
      * </pre>
-     *
-     * @param configMaps
-     * @param prefix
-     * @return
      */
     public static <V extends Object> Set<String> getSubIds(Collection<Map<String, V>> configMaps, String prefix) {
         if (!prefix.endsWith(".")) {
@@ -371,7 +366,6 @@ public final class ConfigurationUtils {
                 if (StringUtils.startsWithIgnoreCase(key, prefix)
                         && key.length() > prefix.length()
                         && !ConfigurationUtils.isEmptyValue(val)) {
-
                     String k = key.substring(prefix.length());
                     int endIndex = k.indexOf(".");
                     if (endIndex > 0) {
@@ -392,8 +386,7 @@ public final class ConfigurationUtils {
      * @return non-null
      * @see 2.7.4
      */
-    public static DynamicConfigurationFactory getDynamicConfigurationFactory(
-            ExtensionAccessor extensionAccessor, String name) {
+    public static DynamicConfigurationFactory getDynamicConfigurationFactory(ExtensionAccessor extensionAccessor, String name) {
         ExtensionLoader<DynamicConfigurationFactory> loader =
                 extensionAccessor.getExtensionLoader(DynamicConfigurationFactory.class);
         return loader.getOrDefaultExtension(name);

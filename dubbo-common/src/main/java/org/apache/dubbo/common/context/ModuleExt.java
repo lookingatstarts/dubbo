@@ -19,5 +19,9 @@ package org.apache.dubbo.common.context;
 import org.apache.dubbo.common.extension.ExtensionScope;
 import org.apache.dubbo.common.extension.SPI;
 
+/**
+ * ModuleConfigManager
+ * ModuleEnvironment
+ */
 @SPI(scope = ExtensionScope.MODULE)
 public interface ModuleExt extends Lifecycle {}

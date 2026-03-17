@@ -27,11 +27,8 @@ import java.util.Objects;
 public class ConfigChangedEvent extends EventObject {
 
     private final String key;
-
     private final String group;
-
     private final String content;
-
     private final ConfigChangeType changeType;
 
     public ConfigChangedEvent(String key, String group, String content) {

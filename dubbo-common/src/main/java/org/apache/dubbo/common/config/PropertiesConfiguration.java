@@ -23,12 +23,14 @@ import java.util.Map;
 import java.util.Properties;
 
 /**
+ * Properties配置
+ *
  * Configuration from system properties and dubbo.properties
  */
 public class PropertiesConfiguration implements Configuration {
 
-    private Properties properties;
     private final ScopeModel scopeModel;
+    private Properties properties;
 
     public PropertiesConfiguration(ScopeModel scopeModel) {
         this.scopeModel = scopeModel;

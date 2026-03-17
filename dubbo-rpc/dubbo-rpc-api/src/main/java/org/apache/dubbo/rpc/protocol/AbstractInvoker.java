@@ -182,12 +182,9 @@ public abstract class AbstractInvoker<T> implements Invoker<T> {
                             + ", dubbo version is " + Version.getVersion()
                             + ", this invoker should not be used any longer");
         }
-
         RpcInvocation invocation = (RpcInvocation) inv;
-
         // prepare rpc invocation
         prepareInvocation(invocation);
-
         // do invoke rpc invocation and return async result
         AsyncRpcResult asyncResult = doInvokeAndReturn(invocation);
 
@@ -335,8 +332,7 @@ public abstract class AbstractInvoker<T> implements Invoker<T> {
         }
     }
 
-    // -- Protected api
-
+    // 获取业务线程池
     protected ExecutorService getCallbackExecutor(URL url, Invocation inv) {
         if (InvokeMode.SYNC == RpcUtils.getInvokeMode(getUrl(), inv)) {
             return new ThreadlessExecutor();

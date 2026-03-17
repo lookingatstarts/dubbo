@@ -103,6 +103,7 @@ public interface DynamicConfiguration extends Configuration, AutoCloseable {
     }
 
     /**
+     * 获取配置值
      * Get the configuration mapped to the given key and the given group. If the
      * configuration fails to fetch after timeout exceeds, IllegalStateException will be thrown.
      *
@@ -206,8 +207,6 @@ public interface DynamicConfiguration extends Configuration, AutoCloseable {
 
     /**
      * The format is '{interfaceName}:[version]:[group]'
-     *
-     * @return
      */
     static String getRuleKey(URL url) {
         return url.getColonSeparatedKey();

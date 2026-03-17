@@ -28,6 +28,9 @@ import org.apache.dubbo.rpc.model.FrameworkModel;
 import org.apache.dubbo.rpc.model.ModuleModel;
 import org.apache.dubbo.rpc.model.ScopeModelInitializer;
 
+/**
+ * 配置初始化
+ */
 public class ConfigScopeModelInitializer implements ScopeModelInitializer {
 
     @Override
@@ -35,6 +38,9 @@ public class ConfigScopeModelInitializer implements ScopeModelInitializer {
         frameworkModel.addDestroyListener(new FrameworkModelCleaner());
     }
 
+    /**
+     * 创建ApplicationModel的时候往它的beanFactory中注入DefaultApplicationDeployer
+     */
     @Override
     public void initializeApplicationModel(ApplicationModel applicationModel) {
         ScopeBeanFactory beanFactory = applicationModel.getBeanFactory();
@@ -44,6 +50,9 @@ public class ConfigScopeModelInitializer implements ScopeModelInitializer {
         applicationModel.setDeployer(applicationDeployer);
     }
 
+    /**
+     * 创建ModuleModel的时候往它的beanFactory中注入DefaultModuleDeployer
+     */
     @Override
     public void initializeModuleModel(ModuleModel moduleModel) {
         ScopeBeanFactory beanFactory = moduleModel.getBeanFactory();

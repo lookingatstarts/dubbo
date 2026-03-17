@@ -24,20 +24,20 @@ import org.apache.dubbo.config.ServiceConfigBase;
 import java.util.Objects;
 import java.util.Set;
 
+/**
+ * 接口服务模型
+ * ProviderModel ConsumerModel
+ */
 public class ServiceModel {
     private String serviceKey;
     private Object proxyObject;
     private Runnable destroyRunner;
     private ClassLoader classLoader;
-
     private final ClassLoader interfaceClassLoader;
-
     private final ModuleModel moduleModel;
     private final ServiceDescriptor serviceModel;
-
-    private AbstractInterfaceConfig config;
-
     private final ServiceMetadata serviceMetadata;
+    private AbstractInterfaceConfig config;
 
     public ServiceModel(
             Object proxyObject,

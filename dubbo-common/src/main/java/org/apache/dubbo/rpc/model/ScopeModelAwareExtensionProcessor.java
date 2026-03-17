@@ -18,8 +18,12 @@ package org.apache.dubbo.rpc.model;
 
 import org.apache.dubbo.common.extension.ExtensionPostProcessor;
 
+/**
+ * ScopeModel注入
+ */
 public class ScopeModelAwareExtensionProcessor implements ExtensionPostProcessor, ScopeModelAccessor {
-    private ScopeModel scopeModel;
+
+    private final ScopeModel scopeModel;
     private FrameworkModel frameworkModel;
     private ApplicationModel applicationModel;
     private ModuleModel moduleModel;
@@ -30,14 +34,12 @@ public class ScopeModelAwareExtensionProcessor implements ExtensionPostProcessor
     }
 
     private void initialize() {
-
         // NOTE: Do not create a new model or use the default application/module model here!
         // Only the visible and only matching scope model can be injected, that is, module -> application -> framework.
-        // The converse is a one-to-many relationship and cannot be injected.
+        // The converse is a one-to-many relationship and cannot be injected. (1对多不能注入)
         // One framework may have multiple applications, and one application may have multiple modules.
         // So, the spi extension/bean of application scope can be injected its application model and framework model,
         // but the spi extension/bean of framework scope cannot be injected an application or module model.
-
         if (scopeModel instanceof FrameworkModel) {
             frameworkModel = (FrameworkModel) scopeModel;
         } else if (scopeModel instanceof ApplicationModel) {

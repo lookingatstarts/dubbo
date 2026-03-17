@@ -22,7 +22,9 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * ServiceModel and ServiceMetadata are to some extent duplicated with each other. We should merge them in the future.
+ * ServiceModel and ServiceMetadata are to some extent(程度) duplicated with each other. We should merge them in the future.
+ *
+ * ServiceModel 和 ServiceMetadata在一些程度上相互重复
  */
 public interface ServiceDescriptor {
 
@@ -36,19 +38,11 @@ public interface ServiceDescriptor {
 
     /**
      * Does not use Optional as return type to avoid potential performance decrease.
-     *
-     * @param methodName
-     * @param params
-     * @return
      */
     MethodDescriptor getMethod(String methodName, String params);
 
     /**
      * Does not use Optional as return type to avoid potential performance decrease.
-     *
-     * @param methodName
-     * @param paramTypes
-     * @return methodDescriptor
      */
     MethodDescriptor getMethod(String methodName, Class<?>[] paramTypes);
 

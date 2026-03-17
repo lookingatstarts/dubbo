@@ -994,12 +994,7 @@ public final class StringUtils {
 
     /**
      * Convert snake_case or SNAKE_CASE to kebab-case.
-     * <p>
-     * NOTE: Return itself if it's not a snake case.
-     *
-     * @param snakeName
-     * @param split
-     * @return
+     * userName / user_name /  USER_NAME -> user-name
      */
     public static String snakeToSplitName(String snakeName, String split) {
         String lowerCase = snakeName.toLowerCase();
@@ -1009,16 +1004,15 @@ public final class StringUtils {
         return snakeName;
     }
 
-    protected static boolean isSnakeCase(String str) {
+    /**
+     * 蛇形
+     */
+    private static boolean isSnakeCase(String str) {
         return str.contains("_") || str.equals(str.toLowerCase()) || str.equals(str.toUpperCase());
     }
 
     /**
      * Convert camelCase or snake_case/SNAKE_CASE to kebab-case
-     *
-     * @param str
-     * @param split
-     * @return
      */
     public static String convertToSplitName(String str, String split) {
         if (isSnakeCase(str)) {

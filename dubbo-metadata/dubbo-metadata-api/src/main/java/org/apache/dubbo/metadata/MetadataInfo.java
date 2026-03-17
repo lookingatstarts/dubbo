@@ -59,25 +59,53 @@ public class MetadataInfo implements Serializable {
     public static final MetadataInfo EMPTY = new MetadataInfo();
     private static final Logger logger = LoggerFactory.getLogger(MetadataInfo.class);
 
+    /**
+     * application name
+     */
     private String app;
-    // revision that will report to registry or remote meta center, must always update together with rawMetadataInfo,
-    // check {@link this#calAndGetRevision}
+    /**
+     *  revision that will report to registry or remote meta center,
+     *  must always update together with rawMetadataInfo,
+     *  revision会上报到注册中心或元数据中心
+     * check {@link this#calAndGetRevision}
+     */
     private volatile String revision;
-    // key format is '{group}/{interface name}:{version}:{protocol}'
+    /**
+     * 存储当前微服务内所有的接口信息
+     * key：'{group}/{interface name}:{version}:{protocol}'
+     */
     private final Map<String, ServiceInfo> services;
 
     /* used at runtime */
     private transient AtomicBoolean initiated = new AtomicBoolean(false);
-    // Json formatted metadata that will report to remote meta center, must always update together with revision, check
-    // {@link this#calAndGetRevision}
+    /**
+     * Json formatted metadata that will report to remote meta center, must always update together with revision, check
+     * {@link this#calAndGetRevision}
+     * 元数据文本格式
+     * 上报的数据包含：app revision services
+     */
     private transient volatile String rawMetadataInfo;
-    // key format is '{group}/{interface name}:{version}'
+    /**
+     * key format is '{group}/{interface name}:{version}'
+     */
     private transient Map<String, Set<ServiceInfo>> subscribedServices;
     private final transient Map<String, String> extendParams;
+    /**
+     * 注册中心使用的参数
+     */
     private final transient Map<String, String> instanceParams;
+    /**
+     * 是否更新
+     */
     protected transient volatile boolean updated = false;
     private transient ConcurrentNavigableMap<String, SortedSet<URL>> subscribedServiceURLs;
+    /**
+     *key形式： {group}/{interface name}:{version}
+     */
     private transient ConcurrentNavigableMap<String, SortedSet<URL>> exportedServiceURLs;
+    /**
+     * 加载元参数过滤器：provider有些参数不需要传递给consumer
+     */
     private transient ExtensionLoader<MetadataParamsFilter> loader;
 
     public MetadataInfo() {
@@ -143,18 +171,18 @@ public class MetadataInfo implements Serializable {
         }
     }
 
+    /**
+     * 注册服务
+     */
     public synchronized void addService(URL url) {
-        // fixme, pass in application mode context during initialization of MetadataInfo.
-        if (this.loader == null) {
-            this.loader = url.getOrDefaultApplicationModel().getExtensionLoader(MetadataParamsFilter.class);
-        }
+        this.loader = url.getOrDefaultApplicationModel().getExtensionLoader(MetadataParamsFilter.class);
+        // 获取元数据过滤器
         List<MetadataParamsFilter> filters = loader.getActivateExtension(url, "params-filter");
-        // generate service level metadata
+        // interface服务信息
         ServiceInfo serviceInfo = new ServiceInfo(url, filters);
         this.services.put(serviceInfo.getMatchKey(), serviceInfo);
         // extract common instance level params
         extractInstanceParams(url, filters);
-
         if (exportedServiceURLs == null) {
             exportedServiceURLs = new ConcurrentSkipListMap<>();
         }
@@ -187,9 +215,7 @@ public class MetadataInfo implements Serializable {
         if (revision != null && !updated) {
             return revision;
         }
-
         updated = false;
-
         if (CollectionUtils.isEmptyMap(services)) {
             this.revision = EMPTY_REVISION;
         } else {
@@ -200,6 +226,7 @@ public class MetadataInfo implements Serializable {
                             "[METADATA_REGISTER] metadata revision changed: %s -> %s, app: %s, services: %d",
                             this.revision, tempRevision, this.app, this.services.size()));
                 }
+                //更新revision
                 this.revision = tempRevision;
                 this.rawMetadataInfo = JsonUtils.toJson(this);
             }
@@ -210,9 +237,11 @@ public class MetadataInfo implements Serializable {
     public synchronized String calRevision() {
         StringBuilder sb = new StringBuilder();
         sb.append(app);
+        // 使用TreeMap保持固定顺序
         for (Map.Entry<String, ServiceInfo> entry : new TreeMap<>(services).entrySet()) {
             sb.append(entry.getValue().toDescString());
         }
+        // MD5
         return RevisionResolver.calRevision(sb.toString());
     }
 
@@ -220,6 +249,9 @@ public class MetadataInfo implements Serializable {
         this.revision = revision;
     }
 
+    /**
+     * 元数据
+     */
     @Transient
     public String getContent() {
         return this.rawMetadataInfo;
@@ -357,9 +389,9 @@ public class MetadataInfo implements Serializable {
     }
 
     private boolean addURL(Map<String, SortedSet<URL>> serviceURLs, URL url) {
-        SortedSet<URL> urls = serviceURLs.computeIfAbsent(url.getServiceKey(), this::newSortedURLs);
-        // make sure the parameters of tmpUrl is variable
-        return urls.add(url);
+        return serviceURLs
+                .computeIfAbsent(url.getServiceKey(), this::newSortedURLs)
+                .add(url);
     }
 
     boolean removeURL(Map<String, SortedSet<URL>> serviceURLs, URL url) {
@@ -406,7 +438,6 @@ public class MetadataInfo implements Serializable {
         if (CollectionUtils.isEmpty(filters)) {
             return;
         }
-
         String[] included, excluded;
         if (filters.size() == 1) {
             MetadataParamsFilter filter = filters.get(0);
@@ -426,7 +457,6 @@ public class MetadataInfo implements Serializable {
             included = includedList.toArray(new String[0]);
             excluded = excludedList.toArray(new String[0]);
         }
-
         Map<String, String> tmpInstanceParams = new HashMap<>();
         if (ArrayUtils.isNotEmpty(included)) {
             for (String p : included) {
@@ -441,12 +471,10 @@ public class MetadataInfo implements Serializable {
                 tmpInstanceParams.remove(p);
             }
         }
-
         tmpInstanceParams.forEach((key, value) -> {
             String oldValue = instanceParams.put(key, value);
             if (!TIMESTAMP_KEY.equals(key) && oldValue != null && !oldValue.equals(value)) {
-                throw new IllegalStateException(String.format(
-                        "Inconsistent instance metadata found in different services: %s, %s", oldValue, value));
+                throw new IllegalStateException(String.format("Inconsistent instance metadata found in different services: %s, %s", oldValue, value));
             }
         });
     }
@@ -492,30 +520,52 @@ public class MetadataInfo implements Serializable {
         return new MetadataInfo(this.app, this.revision, this.services);
     }
 
+    /**
+     * interfaced服务信息
+     * 没有transient关键字修饰的字段会上报到元数据中心
+     */
     public static class ServiceInfo implements Serializable {
+
+        /**
+         * 接口名
+         */
         private String name;
         private String group;
         private String version;
         private String protocol;
         private int port = -1;
-        private String path; // most of the time, path is the same with the interface name.
+        /**
+         * most of the time, path is the same with the interface name.
+         */
+        private String path;
+        /**
+         * provider端配置的服务参数
+         */
         private Map<String, String> params;
-
-        // params configured on consumer side,
-        private transient volatile Map<String, String> consumerParams;
-        // cached method params
+        /**
+         * provider端配置的方法级别参数
+         */
         private transient volatile Map<String, Map<String, String>> methodParams;
+        /**
+         * params configured on consumer side
+         * 在consumer端配置
+         */
+        private transient volatile Map<String, String> consumerParams;
         private transient volatile Map<String, Map<String, String>> consumerMethodParams;
-        // cached numbers
         private transient volatile Map<String, Number> numbers;
         private transient volatile Map<String, Map<String, Number>> methodNumbers;
-        // service + group + version
+        /**
+         * group/service:version
+         */
         private transient volatile String serviceKey;
-        // service + group + version + protocol
+        /**
+         * group/service:version:protocol
+         */
         private transient volatile String matchKey;
-
         private transient volatile ProtocolServiceKey protocolServiceKey;
-
+        /**
+         * provider的url
+         */
         private transient URL url;
 
         public ServiceInfo() {}
@@ -536,35 +586,29 @@ public class MetadataInfo implements Serializable {
             this.consumerMethodParams = URLParam.initMethodParameters(consumerParams);
         }
 
-        public ServiceInfo(
-                String name,
-                String group,
-                String version,
-                String protocol,
-                int port,
-                String path,
-                Map<String, String> params) {
+        /**
+         * interface服务信息
+         */
+        public ServiceInfo(String name, String group, String version, String protocol,
+                int port, String path, Map<String, String> params) {
             this.name = name;
             this.group = group;
             this.version = version;
             this.protocol = protocol;
             this.port = port;
             this.path = path;
-            this.params = params == null ? new ConcurrentHashMap<>() : params;
-
+            this.params = (params == null) ? new ConcurrentHashMap<>() : params;
             this.serviceKey = buildServiceKey(name, group, version);
             this.matchKey = buildMatchKey();
         }
 
         private Map<String, String> extractServiceParams(URL url, List<MetadataParamsFilter> filters) {
             Map<String, String> params = new HashMap<>();
-
             if (CollectionUtils.isEmpty(filters)) {
                 params.putAll(url.getParameters());
                 this.params = params;
                 return params;
             }
-
             String[] included, excluded;
             if (filters.size() == 1) {
                 included = filters.get(0).serviceParamsIncluded();
@@ -583,17 +627,17 @@ public class MetadataInfo implements Serializable {
                 included = includedList.toArray(new String[0]);
                 excluded = excludedList.toArray(new String[0]);
             }
-
-            if (ArrayUtils.isNotEmpty(included)) {
+            if (ArrayUtils.isNotEmpty(included)) { // 包含的
                 String[] methods = url.getParameter(METHODS_KEY, (String[]) null);
                 for (String p : included) {
                     String value = url.getParameter(p);
                     if (StringUtils.isNotEmpty(value) && params.get(p) == null) {
                         params.put(p, value);
                     }
+                    // 追加方法级别的参数
                     appendMethodParams(url, params, methods, p);
                 }
-            } else if (ArrayUtils.isNotEmpty(excluded)) {
+            } else if (ArrayUtils.isNotEmpty(excluded)){ // 排除的
                 for (Map.Entry<String, String> entry : url.getParameters().entrySet()) {
                     String key = entry.getKey();
                     String value = entry.getValue();
@@ -609,7 +653,6 @@ public class MetadataInfo implements Serializable {
                     }
                 }
             }
-
             this.params = params;
             return params;
         }
@@ -793,6 +836,9 @@ public class MetadataInfo implements Serializable {
                     || (methodParams != null && methodParams.containsKey(method));
         }
 
+        /**
+         * {group}/{interface}:{version}:{protocol}{port}{path}{参数}
+         */
         public String toDescString() {
             return this.getMatchKey() + port + path + new TreeMap<>(getParams());
         }

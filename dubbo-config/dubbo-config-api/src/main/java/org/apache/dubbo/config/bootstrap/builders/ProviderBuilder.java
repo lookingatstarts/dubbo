@@ -282,7 +282,6 @@ public class ProviderBuilder extends AbstractServiceBuilder<ProviderConfig, Prov
     public ProviderConfig build() {
         ProviderConfig provider = new ProviderConfig();
         super.build(provider);
-
         provider.setHost(host);
         provider.setPort(port);
         provider.setContextpath(contextpath);
@@ -308,7 +307,6 @@ public class ProviderBuilder extends AbstractServiceBuilder<ProviderConfig, Prov
         provider.setStatus(status);
         provider.setWait(wait);
         provider.setDefault(isDefault);
-
         return provider;
     }
 

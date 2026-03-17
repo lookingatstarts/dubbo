@@ -25,7 +25,7 @@ import org.springframework.context.ApplicationContext;
 
 /**
  * convcert Dubbo bootstrap event to spring environment.
- *
+ * 发布dubbo bootstrap事件给spring
  * @scene 2.7.9
  */
 @Deprecated

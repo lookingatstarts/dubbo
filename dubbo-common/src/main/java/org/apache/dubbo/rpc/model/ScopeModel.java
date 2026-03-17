@@ -38,12 +38,21 @@ import java.util.concurrent.locks.Lock;
 
 import static org.apache.dubbo.common.constants.LoggerCodeConstants.CONFIG_UNABLE_DESTROY_MODEL;
 
+/**
+ * 提供三个级别的隔离：jvm级别(framework) 应用级别(application) 服务级别(module)
+ *                  1:N:N 映射关系
+ * 实现各个级别的生命周期和配置信息的单独管理
+ *
+ * framework: dubbo顶级模型，代表dubbo全局运行环境
+ */
 @SuppressWarnings({"unchecked", "rawtypes"})
 public abstract class ScopeModel implements ExtensionAccessor {
+
     protected static final ErrorTypeAwareLogger LOGGER = LoggerFactory.getErrorTypeAwareLogger(ScopeModel.class);
 
     /**
-     * The internal id is used to represent the hierarchy of the model tree, such as:
+     * 内部ID用来代表层次树形结构
+     * The internal id is used to represent the hierarchy(层次) of the model tree, such as:
      * <ol>
      *     <li>1</li>
      *     FrameworkModel (index=1)
@@ -59,27 +68,52 @@ public abstract class ScopeModel implements ExtensionAccessor {
 
     /**
      * Public Model Name, can be set from user
+     * 公开Model的名字
      */
     private String modelName;
-
     private String desc;
-
+    /**
+     * 类加载器
+     */
     private final Set<ClassLoader> classLoaders = new ConcurrentHashSet<>();
-
+    /**
+     * 父ScopeModel，构造父子关系
+     */
     private final ScopeModel parent;
+    /**
+     * spi扩展级别
+     */
     private final ExtensionScope scope;
-
+    /**
+     * 用于获取ExtensionLoader
+     */
     private volatile ExtensionDirector extensionDirector;
-
+    /**
+     * 工厂bean
+     */
     private volatile ScopeBeanFactory beanFactory;
+    /**
+     * 监视器
+     * ScopeModel销毁监听器
+     * 增加/移除类加载器监听器
+     */
     private final List<ScopeModelDestroyListener> destroyListeners = new CopyOnWriteArrayList<>();
-
     private final List<ScopeClassLoaderListener> classLoaderListeners = new CopyOnWriteArrayList<>();
-
+    /**
+     * todo
+     */
     private final Map<String, Object> attributes = new ConcurrentHashMap<>();
+    /**
+     * 消毁标识
+     */
     private final AtomicBoolean destroyed = new AtomicBoolean(false);
+    /**
+     * 是否为内部scope
+     */
     private final boolean internalScope;
-
+    /**
+     * 锁
+     */
     protected final Object instLock = new Object();
 
     protected ScopeModel(ScopeModel parent, ExtensionScope scope, boolean isInternal) {
@@ -89,7 +123,7 @@ public abstract class ScopeModel implements ExtensionAccessor {
     }
 
     /**
-     * NOTE:
+     * NOTE: 只能在子类中调用，初始化ScopeBeanFactory ExtensionDirector
      * <ol>
      *  <li>The initialize method only be called in subclass.</li>
      * <li>
@@ -99,12 +133,19 @@ public abstract class ScopeModel implements ExtensionAccessor {
      */
     protected void initialize() {
         synchronized (instLock) {
-            this.extensionDirector =
-                    new ExtensionDirector(parent != null ? parent.getExtensionDirector() : null, scope, this);
+            ScopeBeanFactory parentBeanFactory = null;
+            ExtensionDirector parentExtensionDirector = null;
+            if(parent != null) {
+                parentBeanFactory =  parent.getBeanFactory();
+                parentExtensionDirector = parent.getExtensionDirector();
+            }
+            // extensionDirector
+            this.extensionDirector = new ExtensionDirector(parentExtensionDirector, scope, this);
             this.extensionDirector.addExtensionPostProcessor(new ScopeModelAwareExtensionProcessor(this));
-            this.beanFactory = new ScopeBeanFactory(parent != null ? parent.getBeanFactory() : null, extensionDirector);
-
+            // bean工厂
+            this.beanFactory = new ScopeBeanFactory(parentBeanFactory, extensionDirector);
             // Add Framework's ClassLoader by default
+            // 添加类加载器
             ClassLoader dubboClassLoader = ScopeModel.class.getClassLoader();
             if (dubboClassLoader != null) {
                 this.addClassLoader(dubboClassLoader);
@@ -112,6 +153,9 @@ public abstract class ScopeModel implements ExtensionAccessor {
         }
     }
 
+    /**
+     * 获取锁进行Destroy
+     */
     protected abstract Lock acquireDestroyLock();
 
     public void destroy() {
@@ -205,10 +249,16 @@ public abstract class ScopeModel implements ExtensionAccessor {
         return beanFactory;
     }
 
+    /**
+     * 获取或注册bean在beanFactory
+     */
     public final <T> T getOrRegisterBean(Class<T> type) {
         return beanFactory.getOrRegisterBean(type);
     }
 
+    /**
+     * 从beanFactory获取bean
+     */
     public final <T> T getBean(Class<T> type) {
         return beanFactory.getBean(type);
     }
@@ -221,6 +271,9 @@ public abstract class ScopeModel implements ExtensionAccessor {
         return scope;
     }
 
+    /**
+     * 添加类加载器
+     */
     public void addClassLoader(ClassLoader classLoader) {
         synchronized (instLock) {
             this.classLoaders.add(classLoader);
@@ -232,6 +285,9 @@ public abstract class ScopeModel implements ExtensionAccessor {
         }
     }
 
+    /**
+     * 移除类加载器
+     */
     public void removeClassLoader(ClassLoader classLoader) {
         synchronized (instLock) {
             if (checkIfClassLoaderCanRemoved(classLoader)) {
@@ -255,6 +311,7 @@ public abstract class ScopeModel implements ExtensionAccessor {
 
     /**
      * Get current model's environment.
+     * 当前范围的Environment
      * </br>
      * Note: This method should not start with `get` or it would be invoked due to Spring boot refresh.
      * @see <a href="https://github.com/apache/dubbo/issues/12542">Configuration refresh issue</a>
@@ -277,6 +334,9 @@ public abstract class ScopeModel implements ExtensionAccessor {
         }
     }
 
+    /**
+     * 内部ID
+     */
     public String getInternalId() {
         return this.internalId;
     }
@@ -285,6 +345,9 @@ public abstract class ScopeModel implements ExtensionAccessor {
         this.internalId = internalId;
     }
 
+    /**
+     * x.x.x 格式
+     */
     protected String buildInternalId(String parentInternalId, long childIndex) {
         // FrameworkModel    1
         // ApplicationModel  1.1
@@ -319,14 +382,16 @@ public abstract class ScopeModel implements ExtensionAccessor {
         return this.desc;
     }
 
+    /**
+     * Dubbo Framework[1]
+     * Dubbo Application[1.1](appName)
+     * Dubbo Module[1.1.1](appName/moduleName)
+     */
     private String buildDesc() {
-        // Dubbo Framework[1]
-        // Dubbo Application[1.1](appName)
-        // Dubbo Module[1.1.1](appName/moduleName)
+        // type取值Framework Application Module
         String type = this.getClass().getSimpleName().replace("Model", "");
+        // 追加internalId
         String desc = "Dubbo " + type + "[" + this.getInternalId() + "]";
-
-        // append model name path
         String modelNamePath = this.getModelNamePath();
         if (StringUtils.hasText(modelNamePath)) {
             desc += "(" + modelNamePath + ")";
@@ -334,6 +399,9 @@ public abstract class ScopeModel implements ExtensionAccessor {
         return desc;
     }
 
+    /**
+     * appName/moduleName
+     */
     private String getModelNamePath() {
         if (this instanceof ApplicationModel) {
             return safeGetAppName((ApplicationModel) this);
@@ -347,6 +415,9 @@ public abstract class ScopeModel implements ExtensionAccessor {
         return null;
     }
 
+    /**
+     * 获取ApplicationModel#modelName
+     */
     private static String safeGetAppName(ApplicationModel applicationModel) {
         String modelName = applicationModel.getModelName();
         if (StringUtils.isBlank(modelName)) {

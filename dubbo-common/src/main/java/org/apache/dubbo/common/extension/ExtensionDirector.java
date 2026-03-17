@@ -25,7 +25,7 @@ import java.util.concurrent.ConcurrentMap;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
- * ExtensionDirector is a scoped extension loader manager.
+ * ExtensionDirector is a scoped() extension loader manager.
  *
  * <p></p>
  * <p>ExtensionDirector supports multiple levels, and the child can inherit the parent's extension instances. </p>
@@ -33,12 +33,30 @@ import java.util.concurrent.atomic.AtomicBoolean;
  */
 public class ExtensionDirector implements ExtensionAccessor {
 
+    /**
+     * spi 接口加载器
+     */
     private final ConcurrentMap<Class<?>, ExtensionLoader<?>> extensionLoadersMap = new ConcurrentHashMap<>(64);
+    /**
+     * 生命周期
+     */
     private final ConcurrentMap<Class<?>, ExtensionScope> extensionScopeMap = new ConcurrentHashMap<>(64);
+    /**
+     * 父ExtensionDirector
+     */
     private final ExtensionDirector parent;
+    /**
+     * 定义ExtensionDirector的范围
+     */
     private final ExtensionScope scope;
-    private final List<ExtensionPostProcessor> extensionPostProcessors = new ArrayList<>();
     private final ScopeModel scopeModel;
+    /**
+     * bean前置处理器
+     */
+    private final List<ExtensionPostProcessor> extensionPostProcessors = new ArrayList<>();
+    /**
+     * 销毁标识
+     */
     private final AtomicBoolean destroyed = new AtomicBoolean();
 
     public ExtensionDirector(ExtensionDirector parent, ExtensionScope scope, ScopeModel scopeModel) {
@@ -57,11 +75,17 @@ public class ExtensionDirector implements ExtensionAccessor {
         return extensionPostProcessors;
     }
 
+    /**
+     * 实现ExtensionAccessor
+     */
     @Override
     public ExtensionDirector getExtensionDirector() {
         return this;
     }
 
+    /**
+     * 不存在type的ClassLoader则创建
+     */
     @Override
     @SuppressWarnings("unchecked")
     public <T> ExtensionLoader<T> getExtensionLoader(Class<T> type) {
@@ -72,45 +96,44 @@ public class ExtensionDirector implements ExtensionAccessor {
         if (!type.isInterface()) {
             throw new IllegalArgumentException("Extension type (" + type + ") is not an interface!");
         }
+        // 是否为spi接口
         if (!withExtensionAnnotation(type)) {
             throw new IllegalArgumentException("Extension type (" + type
                     + ") is not an extension, because it is NOT annotated with @" + SPI.class.getSimpleName() + "!");
         }
-
-        // 1. find in local cache
+        // 1. find in local cache 查缓存
         ExtensionLoader<T> loader = (ExtensionLoader<T>) extensionLoadersMap.get(type);
-
         ExtensionScope scope = extensionScopeMap.get(type);
         if (scope == null) {
             SPI annotation = type.getAnnotation(SPI.class);
             scope = annotation.scope();
             extensionScopeMap.put(type, scope);
         }
-
         if (loader == null && scope == ExtensionScope.SELF) {
+            // SELF：每个scope都需要一个实例
             // create an instance in self scope
             loader = createExtensionLoader0(type);
         }
-
-        // 2. find in parent
+        // 2. find in parent 使用父ExtensionLoader去查找
         if (loader == null) {
             if (this.parent != null) {
                 loader = this.parent.getExtensionLoader(type);
             }
         }
-
-        // 3. create it
+        // 3. create it 创建
         if (loader == null) {
             loader = createExtensionLoader(type);
         }
-
         return loader;
     }
 
+    /**
+     * 创建ExtensionLoader
+     */
     private <T> ExtensionLoader<T> createExtensionLoader(Class<T> type) {
         ExtensionLoader<T> loader = null;
+        // 只有spi接口的scope和ExtensionDirector的scope匹配才能创建ExtensionLoader
         if (isScopeMatched(type)) {
-            // if scope is matched, just create it
             loader = createExtensionLoader0(type);
         }
         return loader;
@@ -125,6 +148,9 @@ public class ExtensionDirector implements ExtensionAccessor {
         return loader;
     }
 
+    /**
+     * ExtensionScope是否匹配
+     */
     private boolean isScopeMatched(Class<?> type) {
         final SPI defaultAnnotation = type.getAnnotation(SPI.class);
         return defaultAnnotation.scope().equals(scope);

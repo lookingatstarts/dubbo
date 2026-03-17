@@ -59,7 +59,7 @@ public @interface Activate {
      * there's either <code>cache</code> or <code>validation</code> key appeared in the URL's parameters.
      * </p>
      *
-     * @return URL parameter keys
+     * @return URL parameter keys url参数的key
      * @see ExtensionLoader#getActivateExtension(URL, String)
      * @see ExtensionLoader#getActivateExtension(URL, String, String)
      */
@@ -93,6 +93,7 @@ public @interface Activate {
     int order() default 0;
 
     /**
+     * 指定的类存在才激活
      * Activate loadClass when the current extension when the specified className all match
      * @return className names to all match
      */

@@ -26,9 +26,13 @@ import java.util.Map;
 import java.util.Properties;
 import java.util.Set;
 
+/**
+ * Properties配置，仅在module中使用
+ */
 public class OrderedPropertiesConfiguration implements Configuration {
-    private Properties properties;
+
     private final ModuleModel moduleModel;
+    private Properties properties;
 
     public OrderedPropertiesConfiguration(ModuleModel moduleModel) {
         this.moduleModel = moduleModel;
@@ -39,6 +43,7 @@ public class OrderedPropertiesConfiguration implements Configuration {
         properties = new Properties();
         ExtensionLoader<OrderedPropertiesProvider> propertiesProviderExtensionLoader =
                 moduleModel.getExtensionLoader(OrderedPropertiesProvider.class);
+        // 获取实现类的beanName
         Set<String> propertiesProviderNames = propertiesProviderExtensionLoader.getSupportedExtensions();
         if (CollectionUtils.isEmpty(propertiesProviderNames)) {
             return;
@@ -47,10 +52,8 @@ public class OrderedPropertiesConfiguration implements Configuration {
         for (String propertiesProviderName : propertiesProviderNames) {
             orderedPropertiesProviders.add(propertiesProviderExtensionLoader.getExtension(propertiesProviderName));
         }
-
-        // order the propertiesProvider according the priority descending
+        // 根据优先级排序
         orderedPropertiesProviders.sort((a, b) -> b.priority() - a.priority());
-
         // override the properties.
         for (OrderedPropertiesProvider orderedPropertiesProvider : orderedPropertiesProviders) {
             properties.putAll(orderedPropertiesProvider.initProperties());

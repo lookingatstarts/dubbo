@@ -30,6 +30,9 @@ import java.lang.reflect.Proxy;
  */
 public class JdkProxyFactory extends AbstractProxyFactory {
 
+    /**
+     * consumer: 生成代理类
+     */
     @Override
     @SuppressWarnings("unchecked")
     public <T> T getProxy(Invoker<T> invoker, Class<?>[] interfaces) {
@@ -37,6 +40,9 @@ public class JdkProxyFactory extends AbstractProxyFactory {
                 invoker.getInterface().getClassLoader(), interfaces, new InvokerInvocationHandler(invoker));
     }
 
+    /**
+     * provider: 生成代理类
+     */
     @Override
     public <T> Invoker<T> getInvoker(T proxy, Class<T> type, URL url) {
         return new AbstractProxyInvoker<T>(proxy, type, url) {

@@ -273,7 +273,6 @@ public class RegistryDirectory<T> extends DynamicDirectory<T> {
      */
     private void refreshInvoker(List<URL> invokerUrls) {
         Assert.notNull(invokerUrls, "invokerUrls should not be null");
-
         if (invokerUrls.size() == 1
                 && invokerUrls.get(0) != null
                 && EMPTY_PROTOCOL.equals(invokerUrls.get(0).getProtocol())) {
@@ -441,6 +440,7 @@ public class RegistryDirectory<T> extends DynamicDirectory<T> {
     }
 
     /**
+     * 根据提供者url创建 Invoker
      * Turn urls into invokers, and if url has been referred, will not re-reference.
      * the items that will be put into newUrlInvokeMap will be removed from oldUrlInvokerMap.
      *
@@ -449,8 +449,7 @@ public class RegistryDirectory<T> extends DynamicDirectory<T> {
      * @return invokers
      */
     private Map<URL, Invoker<T>> toInvokers(Map<URL, Invoker<T>> oldUrlInvokerMap, List<URL> urls) {
-        Map<URL, Invoker<T>> newUrlInvokerMap =
-                new ConcurrentHashMap<>(urls == null ? 1 : (int) (urls.size() / 0.75f + 1));
+        Map<URL, Invoker<T>> newUrlInvokerMap = new ConcurrentHashMap<>(urls == null ? 1 : (int) (urls.size() / 0.75f + 1));
         if (urls == null || urls.isEmpty()) {
             return newUrlInvokerMap;
         }
@@ -459,7 +458,6 @@ public class RegistryDirectory<T> extends DynamicDirectory<T> {
             if (!checkProtocolValid(queryProtocols, providerUrl)) {
                 continue;
             }
-
             URL url = mergeUrl(providerUrl);
             // get the effective protocol that this consumer should consume based on consumer side protocol
             // configuration and available protocols in address pool.
@@ -480,6 +478,7 @@ public class RegistryDirectory<T> extends DynamicDirectory<T> {
                     } else {
                         enabled = url.getParameter(ENABLED_KEY, true);
                     }
+                    // 调用协议创建Invoker
                     if (enabled) {
                         invoker = protocol.refer(serviceType, url);
                     }

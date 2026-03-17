@@ -29,6 +29,7 @@ import static org.apache.dubbo.common.utils.TypeUtils.isClass;
 import static org.apache.dubbo.common.utils.TypeUtils.isParameterizedType;
 
 /**
+ * Map构造
  * 2015/1/27.
  */
 public class MapTypeBuilder implements TypeBuilder {
@@ -46,7 +47,6 @@ public class MapTypeBuilder implements TypeBuilder {
         if (!(type instanceof ParameterizedType)) {
             return new TypeDefinition(clazz.getCanonicalName());
         }
-
         ParameterizedType parameterizedType = (ParameterizedType) type;
         Type[] actualTypeArgs = parameterizedType.getActualTypeArguments();
         int actualTypeArgsLength = actualTypeArgs == null ? 0 : actualTypeArgs.length;

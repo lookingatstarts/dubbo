@@ -133,34 +133,42 @@ public class ServiceConfig<T> extends ServiceConfigBase<T> {
      * A random port cache, the different protocols who have no port specified have different random port
      */
     private static final Map<String, Integer> RANDOM_PORT_MAP = new HashMap<>();
-
+    /**
+     * 协议
+     */
     private Protocol protocolSPI;
 
     /**
-     * A {@link ProxyFactory} implementation that will generate a exported service proxy,the JavassistProxyFactory is its
-     * default implementation
+     * A {@link ProxyFactory} implementation that will generate a exported service proxy,
+     * the JavassistProxyFactory is its default implementation
+     * 代理工厂
      */
     private ProxyFactory proxyFactory;
-
-    private ProviderModel providerModel;
-
     /**
+     * 提供者模型
+     */
+    private ProviderModel providerModel;
+    /**
+     * 暴露标识
      * Whether the provider has been exported
      */
     private transient volatile boolean exported;
 
     /**
+     * 取消暴露表示标识
      * The flag whether a service has unexported ,if the method unexported is invoked, the value is true
      */
     private transient volatile boolean unexported;
-
     private transient volatile AtomicBoolean initialized = new AtomicBoolean(false);
-
     /**
      * The exported services
+     * 已经暴露的服务
+     * value: 一个服务支持多协议多注册中心注册
      */
     private final ConcurrentHashMap<RegisterTypeEnum, List<Exporter<?>>> exporters = new ConcurrentHashMap<>();
-
+    /**
+     * 服务暴露/取消暴露 监听器
+     */
     private final List<ServiceListener> serviceListeners = new ArrayList<>();
 
     public ServiceConfig() {}
@@ -244,9 +252,7 @@ public class ServiceConfig<T> extends ServiceConfigBase<T> {
 
     private void waitForIdle() {
         int timeout = ConfigurationUtils.getServerShutdownTimeout(getScopeModel());
-
         long idleTime = System.currentTimeMillis() - providerModel.getLastInvokeTime();
-
         // 1. if service has idle for 10s(shutdown time), un-export directly
         if (idleTime > timeout) {
             return;
@@ -307,12 +313,15 @@ public class ServiceConfig<T> extends ServiceConfigBase<T> {
         serviceMetadata.generateServiceKey();
     }
 
+    /**
+     * 暴露服务
+     */
     @Override
     public void export(RegisterTypeEnum registerType) {
         if (this.exported) {
             return;
         }
-
+        // todo
         if (getScopeModel().isLifeCycleManagedExternally()) {
             // prepare model for reference
             getScopeModel().getDeployer().prepare();
@@ -320,18 +329,15 @@ public class ServiceConfig<T> extends ServiceConfigBase<T> {
             // ensure start module, compatible with old api usage
             getScopeModel().getDeployer().start();
         }
-
         synchronized (this) {
             if (this.exported) {
                 return;
             }
-
             if (!this.isRefreshed()) {
                 this.refresh();
             }
             if (this.shouldExport()) {
                 this.init();
-
                 if (shouldDelay()) {
                     // should register if delay export
                     doDelayExport();
@@ -415,6 +421,10 @@ public class ServiceConfig<T> extends ServiceConfigBase<T> {
         }
     }
 
+    /**
+     * Specified：指定的
+     * ServiceConfig中配置指定的注册中心
+     */
     public boolean hasRegistrySpecified() {
         return CollectionUtils.isNotEmpty(this.getRegistries())
                 || CollectionUtils.isNotEmpty(getScopeModel()
@@ -556,7 +566,6 @@ public class ServiceConfig<T> extends ServiceConfigBase<T> {
         if (exported) {
             return;
         }
-
         if (StringUtils.isEmpty(path)) {
             path = interfaceName;
         }
@@ -564,6 +573,9 @@ public class ServiceConfig<T> extends ServiceConfigBase<T> {
         exported();
     }
 
+    /**
+     * 暴露服务
+     */
     @SuppressWarnings({"unchecked", "rawtypes"})
     private void doExportUrls(RegisterTypeEnum registerType) {
         ModuleServiceRepository repository = getScopeModel().getServiceRepository();
@@ -577,53 +589,54 @@ public class ServiceConfig<T> extends ServiceConfigBase<T> {
             }
             repository.registerService(serviceDescriptor);
         } else {
+            // 存储服务接口
             serviceDescriptor = repository.registerService(getInterfaceClass());
         }
+        // 提供者
         providerModel = new ProviderModel(
-                serviceMetadata.getServiceKey(),
+                serviceMetadata.getServiceKey(), // group/path:version格式
                 ref,
                 serviceDescriptor,
                 getScopeModel(),
                 serviceMetadata,
                 interfaceClassLoader);
-
         // Compatible with dependencies on ServiceModel#getServiceConfig(), and will be removed in a future version
         providerModel.setConfig(this);
-
         providerModel.setDestroyRunner(getDestroyRunner());
+        // 注册提供者
         repository.registerProvider(providerModel);
-
+        // 注册中心的url
         List<URL> registryURLs = !Boolean.FALSE.equals(isRegister())
                 ? ConfigValidationUtils.loadRegistries(this, true)
                 : Collections.emptyList();
-
         for (ProtocolConfig protocolConfig : protocols) {
-            String pathKey = URL.buildKey(
-                    getContextPath(protocolConfig).map(p -> p + "/" + path).orElse(path), group, version);
+            // contextPath/group/path:version格式
+            String pathKey = URL.buildKey(getContextPath(protocolConfig).map(p -> p + "/" + path).orElse(path), group, version);
             // stub service will use generated service name
             if (!serverService) {
                 // In case user specified path, register service one more time to map it to path.
                 repository.registerService(pathKey, interfaceClass);
             }
+            // 暴露服务
             doExportUrlsFor1Protocol(protocolConfig, registryURLs, registerType);
         }
-
+        // todo
         providerModel.setServiceUrls(urls);
     }
 
-    private void doExportUrlsFor1Protocol(
-            ProtocolConfig protocolConfig, List<URL> registryURLs, RegisterTypeEnum registerType) {
+    /**
+     * 向一种协议注册服务
+     */
+    private void doExportUrlsFor1Protocol(ProtocolConfig protocolConfig,
+            List<URL> registryURLs,RegisterTypeEnum registerType) {
         Map<String, String> map = buildAttributes(protocolConfig);
-
         // remove null key and null value
         map.keySet().removeIf(key -> StringUtils.isEmpty(key) || StringUtils.isEmpty(map.get(key)));
         // init serviceMetadata attachments
         serviceMetadata.getAttachments().putAll(map);
 
         URL url = buildUrl(protocolConfig, map);
-
         processServiceExecutor(url);
-
         if (CollectionUtils.isEmpty(registryURLs)) {
             registerType = RegisterTypeEnum.NEVER_REGISTER;
         }
@@ -655,6 +668,9 @@ public class ServiceConfig<T> extends ServiceConfigBase<T> {
         });
     }
 
+    /**
+     * 处理服务使用线程池
+     */
     private void processServiceExecutor(URL url) {
         if (getExecutor() != null) {
             String mode = application.getExecutorManagementMode();
@@ -678,12 +694,12 @@ public class ServiceConfig<T> extends ServiceConfigBase<T> {
     }
 
     private Map<String, String> buildAttributes(ProtocolConfig protocolConfig) {
-
         Map<String, String> map = new HashMap<>();
+        // side: provider
         map.put(SIDE_KEY, PROVIDER_SIDE);
-
         // append params with basic configs,
         ServiceConfig.appendRuntimeParameters(map);
+        // 参数有优先级
         AbstractConfig.appendParameters(map, getApplication());
         AbstractConfig.appendParameters(map, getModule());
         // remove 'default.' prefix for configs from ProviderConfig
@@ -691,12 +707,10 @@ public class ServiceConfig<T> extends ServiceConfigBase<T> {
         AbstractConfig.appendParameters(map, provider);
         AbstractConfig.appendParameters(map, protocolConfig);
         AbstractConfig.appendParameters(map, this);
-
         // append params with method configs,
         if (CollectionUtils.isNotEmpty(getMethods())) {
             getMethods().forEach(method -> appendParametersWithMethod(method, map));
         }
-
         if (isGeneric(generic)) {
             map.put(GENERIC_KEY, generic);
             map.put(METHODS_KEY, ANY_VALUE);
@@ -823,7 +837,6 @@ public class ServiceConfig<T> extends ServiceConfigBase<T> {
         if (StringUtils.isEmpty(name)) {
             name = DUBBO;
         }
-
         // export service
         String host = findConfiguredHosts(protocolConfig, provider, params);
         if (NetUtils.isIPV6URLStdFormat(host)) {
@@ -862,30 +875,27 @@ public class ServiceConfig<T> extends ServiceConfigBase<T> {
         String scope = url.getParameter(SCOPE_KEY);
         // don't export when none is configured
         if (!SCOPE_NONE.equalsIgnoreCase(scope)) {
-
             // export to local if the config is not remote (export to remote only when config is remote)
+            // 本地暴露
             if (!SCOPE_REMOTE.equalsIgnoreCase(scope)) {
                 exportLocal(url);
             }
-
             // export to remote if the config is not local (export to local only when config is local)
+            // 远程暴露
             if (!SCOPE_LOCAL.equalsIgnoreCase(scope)) {
                 // export to extra protocol is used in remote export
                 String extProtocol = url.getParameter(EXT_PROTOCOL, "");
                 List<String> protocols = new ArrayList<>();
-
                 if (StringUtils.isNotBlank(extProtocol)) {
                     // export original url
                     url = URLBuilder.from(url)
                             .addParameter(IS_PU_SERVER_KEY, Boolean.TRUE.toString())
                             .build();
                 }
-
                 url = exportRemote(url, registryURLs, registerType);
                 if (!isGeneric(generic) && !getScopeModel().isInternal()) {
                     MetadataUtils.publishServiceDefinition(url, providerModel.getServiceModel(), getApplicationModel());
                 }
-
                 if (StringUtils.isNotBlank(extProtocol)) {
                     String[] extProtocols = extProtocol.split(",", -1);
                     protocols.addAll(Arrays.asList(extProtocols));
@@ -899,6 +909,7 @@ public class ServiceConfig<T> extends ServiceConfigBase<T> {
                                 .removeParameter(EXT_PROTOCOL)
                                 .build();
                         localUrl = exportRemote(localUrl, registryURLs, registerType);
+                        //
                         if (!isGeneric(generic) && !getScopeModel().isInternal()) {
                             MetadataUtils.publishServiceDefinition(
                                     localUrl, providerModel.getServiceModel(), getApplicationModel());
@@ -911,30 +922,29 @@ public class ServiceConfig<T> extends ServiceConfigBase<T> {
         this.urls.add(url);
     }
 
+    /**
+     * 远程暴露
+     */
     private URL exportRemote(URL url, List<URL> registryURLs, RegisterTypeEnum registerType) {
         if (CollectionUtils.isNotEmpty(registryURLs) && registerType != RegisterTypeEnum.NEVER_REGISTER) {
             for (URL registryURL : registryURLs) {
                 if (SERVICE_REGISTRY_PROTOCOL.equals(registryURL.getProtocol())) {
                     url = url.addParameterIfAbsent(SERVICE_NAME_MAPPING_KEY, "true");
                 }
-
                 // if protocol is only injvm ,not register
                 if (LOCAL_PROTOCOL.equalsIgnoreCase(url.getProtocol())) {
                     continue;
                 }
-
                 url = url.addParameterIfAbsent(DYNAMIC_KEY, registryURL.getParameter(DYNAMIC_KEY));
                 URL monitorUrl = ConfigValidationUtils.loadMonitor(this, registryURL);
                 if (monitorUrl != null) {
                     url = url.putAttribute(MONITOR_KEY, monitorUrl);
                 }
-
                 // For providers, this is used to enable custom proxy to generate invoker
                 String proxy = url.getParameter(PROXY_KEY);
                 if (StringUtils.isNotEmpty(proxy)) {
                     registryURL = registryURL.addParameter(PROXY_KEY, proxy);
                 }
-
                 if (logger.isInfoEnabled()) {
                     if (url.getParameter(REGISTER_KEY, true)) {
                         logger.info("[INSTANCE_REGISTER] Register dubbo service " + interfaceClass.getName() + " url "
@@ -943,20 +953,15 @@ public class ServiceConfig<T> extends ServiceConfigBase<T> {
                         logger.info("Export dubbo service " + interfaceClass.getName() + " to url " + url);
                     }
                 }
-
                 doExportUrl(registryURL.putAttribute(EXPORT_KEY, url), true, registerType);
             }
-
         } else {
-
             if (logger.isInfoEnabled()) {
                 logger.info("[SERVICE_PUBLISH][METADATA_REGISTER] Export dubbo service " + interfaceClass.getName()
                         + " to url " + url);
             }
-
             doExportUrl(url, true, registerType);
         }
-
         return url;
     }
 
@@ -970,13 +975,16 @@ public class ServiceConfig<T> extends ServiceConfigBase<T> {
                 || registerType == RegisterTypeEnum.AUTO_REGISTER_BY_DEPLOYER) {
             url = url.addParameter(REGISTER_KEY, false);
         }
-
+        // 执行目标方法的代理对象
         Invoker<?> invoker = proxyFactory.getInvoker(ref, (Class) interfaceClass, url);
+        // 是否需要存储ServiceConfigBase对象
         if (withMetaData) {
             invoker = new DelegateProviderMetaDataInvoker(invoker, this);
         }
+        // Protocol自适应类，生成Exporter
         Exporter<?> exporter = protocolSPI.export(invoker);
-        ConcurrentHashMapUtils.computeIfAbsent(exporters, registerType, k -> new CopyOnWriteArrayList<>())
+        ConcurrentHashMapUtils
+                .computeIfAbsent(exporters, registerType, k -> new CopyOnWriteArrayList<>())
                 .add(exporter);
     }
 

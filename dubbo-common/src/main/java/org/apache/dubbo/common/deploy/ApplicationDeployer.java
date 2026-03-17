@@ -34,7 +34,6 @@ public interface ApplicationDeployer extends Deployer<ApplicationModel> {
 
     /**
      * Starts the component.
-     * @return
      */
     Future start() throws IllegalStateException;
 

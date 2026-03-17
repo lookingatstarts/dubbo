@@ -19,6 +19,9 @@ package org.apache.dubbo.rpc.model;
 import org.apache.dubbo.common.extension.ExtensionScope;
 import org.apache.dubbo.common.extension.SPI;
 
+/**
+ * framework application module中都会创建一个实例
+ */
 @SPI(scope = ExtensionScope.SELF)
 public interface ScopeModelInitializer {
 

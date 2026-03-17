@@ -196,6 +196,9 @@ public class ConfigValidationUtils {
 
     public static final String IPV6_END_MARK = "]";
 
+    /**
+     * 加载注册中心
+     */
     public static List<URL> loadRegistries(AbstractInterfaceConfig interfaceConfig, boolean provider) {
         // check && override if necessary
         List<URL> registryList = new ArrayList<>();
@@ -203,7 +206,6 @@ public class ConfigValidationUtils {
         List<RegistryConfig> registries = interfaceConfig.getRegistries();
         if (CollectionUtils.isNotEmpty(registries)) {
             for (RegistryConfig config : registries) {
-                // try to refresh registry in case it is set directly by user using config.setRegistries()
                 if (!config.isRefreshed()) {
                     config.refresh();
                 }
@@ -211,35 +213,37 @@ public class ConfigValidationUtils {
                 if (StringUtils.isEmpty(address)) {
                     address = ANYHOST_VALUE;
                 }
+                // 不为N/A
                 if (!RegistryConfig.NO_AVAILABLE.equalsIgnoreCase(address)) {
+                    // 保存参数
                     Map<String, String> map = new HashMap<>();
                     AbstractConfig.appendParameters(map, application);
                     AbstractConfig.appendParameters(map, config);
                     map.put(PATH_KEY, RegistryService.class.getName());
-                    AbstractInterfaceConfig.appendRuntimeParameters(map);
+                    AbstractInterfaceConfig.appendRuntimeParameters(map); // 运行时参数
                     if (!map.containsKey(PROTOCOL_KEY)) {
                         map.put(PROTOCOL_KEY, DUBBO_PROTOCOL);
                     }
-                    String registryCluster = config.getId();
+                    String registryCluster = config.getId(); // 注册中心ID
                     if (isEmpty(registryCluster)) {
                         registryCluster = DEFAULT_KEY;
                     }
-                    if (map.containsKey(CONFIG_NAMESPACE_KEY)) {
+                    if (map.containsKey(CONFIG_NAMESPACE_KEY)) { // 增加namespace
                         registryCluster += ":" + map.get(CONFIG_NAMESPACE_KEY);
                     }
                     map.put(REGISTRY_CLUSTER_KEY, registryCluster);
-                    List<URL> urls = UrlUtils.parseURLs(address, map);
-
+                    List<URL> urls = UrlUtils.parseURLs(address, map); // 给链接增加参数
                     for (URL url : urls) {
                         url = URLBuilder.from(url)
                                 .addParameter(REGISTRY_KEY, url.getProtocol())
                                 .setProtocol(extractRegistryType(url))
                                 .setScopeModel(interfaceConfig.getScopeModel())
                                 .build();
-                        // provider delay register state will be checked in RegistryProtocol#export
+                        // 提供者 && 注册
                         if (provider && url.getParameter(REGISTER_KEY, true)) {
                             registryList.add(url);
                         }
+                        // 消费者 && 订阅
                         if (!provider && url.getParameter(SUBSCRIBE_KEY, true)) {
                             registryList.add(url);
                         }
@@ -561,13 +565,16 @@ public class ConfigValidationUtils {
         }
     }
 
+    /**
+     * 校验ProtocolConfig
+     */
     public static void validateProtocolConfig(ProtocolConfig config) {
         if (config != null) {
             String name = config.getName();
             checkName("name", name);
             checkHost(HOST_KEY, config.getHost());
             checkPathName("contextpath", config.getContextpath());
-
+            // dubbo协议
             if (DUBBO_PROTOCOL.equals(name)) {
                 checkMultiExtension(config.getScopeModel(), Codec2.class, CODEC_KEY, config.getCodec());
                 checkMultiExtension(
@@ -580,7 +587,6 @@ public class ConfigValidationUtils {
                 checkMultiExtension(config.getScopeModel(), Transporter.class, SERVER_KEY, config.getServer());
                 checkMultiExtension(config.getScopeModel(), Transporter.class, CLIENT_KEY, config.getClient());
             }
-
             checkMultiExtension(config.getScopeModel(), TelnetHandler.class, TELNET_KEY, config.getTelnet());
             checkMultiExtension(config.getScopeModel(), StatusChecker.class, "status", config.getStatus());
             checkExtension(config.getScopeModel(), Transporter.class, TRANSPORTER_KEY, config.getTransporter());
@@ -741,6 +747,9 @@ public class ConfigValidationUtils {
         checkProperty(property, value, MAX_LENGTH, PATTERN_METHOD_NAME);
     }
 
+    /**
+     * 检验配置参数
+     */
     public static void checkParameterName(Map<String, String> parameters) {
         if (CollectionUtils.isEmptyMap(parameters)) {
             return;

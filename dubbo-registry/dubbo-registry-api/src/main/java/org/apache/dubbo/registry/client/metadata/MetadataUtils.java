@@ -81,13 +81,11 @@ public class MetadataUtils {
                     + "will stop registering service definition to remote center!");
             return;
         }
-
         try {
             String side = url.getSide();
-            if (PROVIDER_SIDE.equalsIgnoreCase(side)) {
+            if (PROVIDER_SIDE.equalsIgnoreCase(side)) { // provider端
                 String serviceKey = url.getServiceKey();
                 FullServiceDefinition serviceDefinition = serviceDescriptor.getFullServiceDefinition(serviceKey);
-
                 if (StringUtils.isNotEmpty(serviceKey) && serviceDefinition != null) {
                     serviceDefinition.setParameters(url.getParameters());
                     for (Map.Entry<String, MetadataReport> entry :
@@ -97,17 +95,14 @@ public class MetadataUtils {
                             logger.info("Report of service definition is disabled for " + entry.getKey());
                             continue;
                         }
-                        metadataReport.storeProviderMetadata(
-                                new MetadataIdentifier(
-                                        url.getServiceInterface(),
-                                        url.getVersion() == null ? "" : url.getVersion(),
-                                        url.getGroup() == null ? "" : url.getGroup(),
-                                        PROVIDER_SIDE,
-                                        applicationModel.getApplicationName()),
-                                serviceDefinition);
+                        MetadataIdentifier providerMetadataIdentifier = new MetadataIdentifier(url.getServiceInterface(),
+                                url.getVersion() == null ? "" : url.getVersion(),
+                                url.getGroup() == null ? "" : url.getGroup(), PROVIDER_SIDE,
+                                applicationModel.getApplicationName());
+                        metadataReport.storeProviderMetadata(providerMetadataIdentifier, serviceDefinition);
                     }
                 }
-            } else {
+            } else { // consumer端
                 for (Map.Entry<String, MetadataReport> entry :
                         getMetadataReports(applicationModel).entrySet()) {
                     MetadataReport metadataReport = entry.getValue();

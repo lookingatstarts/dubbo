@@ -34,12 +34,10 @@ public abstract class MetricsEvent {
      * Metric object. (eg. MethodMetric)
      */
     protected final transient ApplicationModel source;
-
     private boolean available = true;
     private final TypeWrapper typeWrapper;
     private final String appName;
     private final MetricsEventMulticaster metricsEventMulticaster;
-
     private final Map<String, Object> attachments = new IdentityHashMap<>(8);
 
     public MetricsEvent(ApplicationModel source, TypeWrapper typeWrapper) {

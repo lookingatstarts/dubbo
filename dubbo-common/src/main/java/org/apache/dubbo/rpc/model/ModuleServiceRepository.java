@@ -33,6 +33,7 @@ import java.util.stream.Collectors;
 
 /**
  * Service repository for module
+ * 服务仓库
  */
 public class ModuleServiceRepository {
 
@@ -40,6 +41,7 @@ public class ModuleServiceRepository {
 
     /**
      * services
+     * Map.key = 接口名称(interface.getName) 或者 指定了contextPath的服务使用contextPath/group/interface:version
      */
     private final ConcurrentMap<String, List<ServiceDescriptor>> services = new ConcurrentHashMap<>();
 
@@ -47,18 +49,20 @@ public class ModuleServiceRepository {
      * consumers ( key - group/interface:version value - consumerModel list)
      */
     private final ConcurrentMap<String, List<ConsumerModel>> consumers = new ConcurrentHashMap<>();
-
     /**
      * providers
      */
     private final ConcurrentMap<String, ProviderModel> providers = new ConcurrentHashMap<>();
-
+    /**
+     *
+     */
     private final FrameworkServiceRepository frameworkServiceRepository;
 
     public ModuleServiceRepository(ModuleModel moduleModel) {
         this.moduleModel = moduleModel;
-        frameworkServiceRepository =
-                ScopeModelUtil.getFrameworkModel(moduleModel).getServiceRepository();
+        frameworkServiceRepository = ScopeModelUtil
+                .getFrameworkModel(moduleModel)
+                .getServiceRepository();
     }
 
     public ModuleModel getModuleModel() {
@@ -120,6 +124,9 @@ public class ModuleServiceRepository {
         return registerService(serviceDescriptor.getServiceInterfaceClass(), serviceDescriptor);
     }
 
+    /**
+     * 返回解析interface
+     */
     public ServiceDescriptor registerService(Class<?> interfaceClazz) {
         ServiceDescriptor serviceDescriptor = new ReflectionServiceDescriptor(interfaceClazz);
         return registerService(interfaceClazz, serviceDescriptor);

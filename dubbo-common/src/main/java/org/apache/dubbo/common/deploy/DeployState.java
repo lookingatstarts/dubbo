@@ -17,44 +17,37 @@
 package org.apache.dubbo.common.deploy;
 
 /**
- * Deploy state enum
+ * Deploy state enum 部署状态
  */
 public enum DeployState {
     /**
      * Unknown state
      */
     UNKNOWN,
-
     /**
-     * Pending, wait for start
+     * Pending, wait for start 等待启动
      */
     PENDING,
-
     /**
      * Starting
      */
     STARTING,
-
     /**
      * Started
      */
     STARTED,
-
     /**
      * Completion
      */
     COMPLETION,
-
     /**
      * Stopping
      */
     STOPPING,
-
     /**
      * Stopped
      */
     STOPPED,
-
     /**
      * Failed
      */

@@ -38,6 +38,7 @@ import static org.apache.dubbo.common.constants.LoggerCodeConstants.CONFIG_API_W
 
 /**
  * A simple util class for cache {@link ReferenceConfigBase}.
+ * 缓存ReferenceConfigBase配置，获取服务引用代理对象
  * <p>
  * {@link ReferenceConfigBase} is a heavy Object, it's necessary to cache these object
  * for the framework which create {@link ReferenceConfigBase} frequently.
@@ -47,11 +48,14 @@ import static org.apache.dubbo.common.constants.LoggerCodeConstants.CONFIG_API_W
 public class SimpleReferenceCache implements ReferenceCache {
     private static final ErrorTypeAwareLogger logger =
             LoggerFactory.getErrorTypeAwareLogger(SimpleReferenceCache.class);
+
     public static final String DEFAULT_NAME = "_DEFAULT_";
+
     /**
      * Create the key with the <b>Group</b>, <b>Interface</b> and <b>version</b> attribute of {@link ReferenceConfigBase}.
      * <p>
      * key example: <code>group1/org.apache.dubbo.foo.FooService:1.0.0</code>.
+     * group/interface:version格式
      */
     public static final KeyGenerator DEFAULT_KEY_GENERATOR = referenceConfig -> {
         String iName = referenceConfig.getInterface();
@@ -62,20 +66,29 @@ public class SimpleReferenceCache implements ReferenceCache {
         if (StringUtils.isBlank(iName)) {
             throw new IllegalArgumentException("No interface info in ReferenceConfig" + referenceConfig);
         }
-
         return BaseServiceMetadata.buildServiceKey(iName, referenceConfig.getGroup(), referenceConfig.getVersion());
     };
 
     private static final AtomicInteger nameIndex = new AtomicInteger();
-
+    /**
+     * 缓存SimpleReferenceCache
+     * key: ReferenceCache的名字
+     */
     static final ConcurrentMap<String, SimpleReferenceCache> CACHE_HOLDER = new ConcurrentHashMap<>();
+
     private final String name;
     private final KeyGenerator generator;
-
+    /**
+     * Map<group/interface:version,List<ReferenceConfigBase>>
+     */
     private final ConcurrentMap<String, List<ReferenceConfigBase<?>>> referenceKeyMap = new ConcurrentHashMap<>();
+    /**
+     * Map.key 服务接口
+     */
     private final ConcurrentMap<Class<?>, List<ReferenceConfigBase<?>>> referenceTypeMap = new ConcurrentHashMap<>();
-    private final Map<ReferenceConfigBase<?>, Object> references = new ConcurrentHashMap<>();
-
+    /**
+     * @param name 名称
+     */
     protected SimpleReferenceCache(String name, KeyGenerator generator) {
         this.name = name;
         this.generator = generator;
@@ -110,18 +123,22 @@ public class SimpleReferenceCache implements ReferenceCache {
                 CACHE_HOLDER, name, k -> new SimpleReferenceCache(k, keyGenerator));
     }
 
+    /**
+     * 获取引用对象
+     */
     @Override
     @SuppressWarnings("unchecked")
     public <T> T get(ReferenceConfigBase<T> rc, boolean check) {
+        // 生成key
         String key = generator.generateKey(rc);
         Class<?> type = rc.getInterfaceClass();
-
         boolean singleton = rc.getSingleton() == null || rc.getSingleton();
         T proxy = null;
         // Check existing proxy of the same 'key' and 'type' first.
         if (singleton) {
             proxy = get(key, (Class<T>) type);
         } else {
+            // todo
             logger.warn(
                     CONFIG_API_WRONG_USE,
                     "",
@@ -129,7 +146,6 @@ public class SimpleReferenceCache implements ReferenceCache {
                     "Using non-singleton ReferenceConfig and ReferenceCache at the same time may cause memory leak. "
                             + "Call ReferenceConfig#get() directly for non-singleton ReferenceConfig instead of using ReferenceCache#get(ReferenceConfig)");
         }
-
         if (proxy == null) {
             List<ReferenceConfigBase<?>> referencesOfType = ConcurrentHashMapUtils.computeIfAbsent(
                     referenceTypeMap, type, _t -> Collections.synchronizedList(new ArrayList<>()));
@@ -139,7 +155,6 @@ public class SimpleReferenceCache implements ReferenceCache {
             referenceConfigList.add(rc);
             proxy = rc.get(check);
         }
-
         return proxy;
     }
 
@@ -279,13 +294,11 @@ public class SimpleReferenceCache implements ReferenceCache {
         if (CollectionUtils.isEmptyMap(referenceKeyMap)) {
             return;
         }
-
         referenceKeyMap.forEach((_k, referencesOfKey) -> {
             for (ReferenceConfigBase<?> rc : referencesOfKey) {
                 destroyReference(rc);
             }
         });
-
         referenceKeyMap.clear();
         referenceTypeMap.clear();
     }
@@ -311,6 +324,9 @@ public class SimpleReferenceCache implements ReferenceCache {
         return "ReferenceCache(name: " + name + ")";
     }
 
+    /**
+     * 根据服务引用配置 ID生成器
+     */
     public interface KeyGenerator {
         String generateKey(ReferenceConfigBase<?> referenceConfig);
     }

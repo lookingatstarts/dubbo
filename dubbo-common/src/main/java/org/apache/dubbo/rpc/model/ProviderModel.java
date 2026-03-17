@@ -32,14 +32,13 @@ import java.util.concurrent.CopyOnWriteArrayList;
  * ProviderModel is about published services
  */
 public class ProviderModel extends ServiceModel {
+
     private final List<RegisterStatedURL> urls;
     private final Map<String, List<ProviderMethodModel>> methods = new HashMap<>();
-
     /**
      * The url of the reference service
      */
     private List<URL> serviceUrls = new ArrayList<>();
-
     private volatile long lastInvokeTime = 0;
 
     public ProviderModel(
@@ -51,7 +50,6 @@ public class ProviderModel extends ServiceModel {
         if (null == serviceInstance) {
             throw new IllegalArgumentException("Service[" + serviceKey + "]Target is NULL.");
         }
-
         this.urls = new CopyOnWriteArrayList<>();
     }
 
@@ -81,7 +79,6 @@ public class ProviderModel extends ServiceModel {
         if (null == serviceInstance) {
             throw new IllegalArgumentException("Service[" + serviceKey + "]Target is NULL.");
         }
-
         initMethod(serviceModel.getServiceInterfaceClass());
         this.urls = new ArrayList<>(1);
     }
@@ -161,10 +158,8 @@ public class ProviderModel extends ServiceModel {
 
     private void initMethod(Class<?> serviceInterfaceClass) {
         Method[] methodsToExport = serviceInterfaceClass.getMethods();
-
         for (Method method : methodsToExport) {
             method.setAccessible(true);
-
             List<ProviderMethodModel> methodModels = methods.computeIfAbsent(method.getName(), k -> new ArrayList<>());
             methodModels.add(new ProviderMethodModel(method));
         }

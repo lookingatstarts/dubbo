@@ -35,6 +35,7 @@ public abstract class AbstractMetadataReportFactory implements MetadataReportFac
 
     private static final ErrorTypeAwareLogger logger =
             LoggerFactory.getErrorTypeAwareLogger(AbstractMetadataReportFactory.class);
+
     private static final String EXPORT_KEY = "export";
     private static final String REFER_KEY = "refer";
 
@@ -42,7 +43,6 @@ public abstract class AbstractMetadataReportFactory implements MetadataReportFac
      * The lock for the acquisition process of the registry
      */
     private final ReentrantLock lock = new ReentrantLock();
-
     /**
      * Registry Collection Map<metadataAddress, MetadataReport>
      */
@@ -52,12 +52,10 @@ public abstract class AbstractMetadataReportFactory implements MetadataReportFac
     public MetadataReport getMetadataReport(URL url) {
         url = url.setPath(MetadataReport.class.getName()).removeParameters(EXPORT_KEY, REFER_KEY);
         String key = url.toServiceString(NAMESPACE_KEY);
-
         MetadataReport metadataReport = serviceStoreMap.get(key);
         if (metadataReport != null) {
             return metadataReport;
         }
-
         // Lock the metadata access process to ensure a single instance of the metadata instance
         lock.lock();
         try {

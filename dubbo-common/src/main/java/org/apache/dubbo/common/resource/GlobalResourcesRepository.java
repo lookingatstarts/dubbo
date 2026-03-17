@@ -47,6 +47,9 @@ public class GlobalResourcesRepository {
 
     private GlobalResourcesRepository() {}
 
+    /**
+     * 单例设计模式
+     */
     public static GlobalResourcesRepository getInstance() {
         if (instance == null) {
             synchronized (GlobalResourcesRepository.class) {

@@ -16,6 +16,8 @@
  */
 package org.apache.dubbo.metadata.report.support;
 
+import java.nio.file.Files;
+
 import org.apache.dubbo.common.URL;
 import org.apache.dubbo.common.logger.ErrorTypeAwareLogger;
 import org.apache.dubbo.common.logger.LoggerFactory;
@@ -81,32 +83,57 @@ import static org.apache.dubbo.metadata.report.support.Constants.DEFAULT_METADAT
 import static org.apache.dubbo.metadata.report.support.Constants.DEFAULT_METADATA_REPORT_RETRY_TIMES;
 import static org.apache.dubbo.metadata.report.support.Constants.DUBBO_METADATA;
 
+/**
+ * 模版方式设计模式
+ */
 public abstract class AbstractMetadataReport implements MetadataReport {
 
     protected static final String DEFAULT_ROOT = "dubbo";
-
     protected static final int ONE_DAY_IN_MILLISECONDS = 60 * 24 * 60 * 1000;
     private static final int FOUR_HOURS_IN_MILLISECONDS = 60 * 4 * 60 * 1000;
-    // Log output
+
     protected final ErrorTypeAwareLogger logger = LoggerFactory.getErrorTypeAwareLogger(getClass());
 
-    // Local disk cache, where the special key value.registries records the list of metadata centers, and the others are
-    // the list of notified service providers
+    /**
+     * Local disk cache, where the special key value.registries records the list of metadata centers,
+     * and the others are the list of notified service providers
+     * 1、key= providerMetadataIdentifier value: interface的接口定义数据,json格式
+     */
     final Properties properties = new Properties();
+    /**
+     * 上报元数据的线程池
+     */
     private final ExecutorService reportCacheExecutor =
             Executors.newFixedThreadPool(1, new NamedThreadFactory("DubboSaveMetadataReport", true));
+    /**
+     * 所有的元数据
+     * kep: providerMetadataIdentifier
+     */
     final Map<MetadataIdentifier, Object> allMetadataReports = new ConcurrentHashMap<>(4);
-
-    private final AtomicLong lastCacheChanged = new AtomicLong();
+    /**
+     * 缓存失败的MetadataInfo
+     */
     final Map<MetadataIdentifier, Object> failedReports = new ConcurrentHashMap<>(4);
+    /**
+     * 上次缓存时间
+     */
+    private final AtomicLong lastCacheChanged = new AtomicLong();
     private URL reportURL;
+    /**
+     * 是否同步上报
+     */
     boolean syncReport;
-    // Local disk cache file
+    /**
+     * Local disk cache file
+     * 磁盘缓存
+     */
     File file;
-    private AtomicBoolean initialized = new AtomicBoolean(false);
+    private final AtomicBoolean initialized = new AtomicBoolean(false);
+    /**
+     * retry
+     */
     public MetadataReportRetry metadataReportRetry;
     private ScheduledExecutorService reportTimerScheduler;
-
     private final boolean reportMetadata;
     private final boolean reportDefinition;
     protected ApplicationModel applicationModel;
@@ -114,9 +141,8 @@ public abstract class AbstractMetadataReport implements MetadataReport {
     public AbstractMetadataReport(URL reportServerURL) {
         setUrl(reportServerURL);
         applicationModel = reportServerURL.getOrDefaultApplicationModel();
-
         boolean localCacheEnabled = reportServerURL.getParameter(REGISTRY_LOCAL_FILE_CACHE_ENABLED, true);
-        // Start file save timer
+        // 缓存元数据的目录
         String defaultFilename = SystemPropertyConfigUtils.getSystemProperty(USER_HOME) + DUBBO_METADATA
                 + reportServerURL.getApplication()
                 + "-" + replace(reportServerURL.getAddress(), ":", "-")
@@ -125,9 +151,7 @@ public abstract class AbstractMetadataReport implements MetadataReport {
         File file = null;
         if (localCacheEnabled && ConfigUtils.isNotEmpty(filename)) {
             file = new File(filename);
-            if (!file.exists()
-                    && file.getParentFile() != null
-                    && !file.getParentFile().exists()) {
+            if (!file.exists() && file.getParentFile() != null && !file.getParentFile().exists()) {
                 if (!file.getParentFile().mkdirs()) {
                     throw new IllegalArgumentException("Invalid service store file " + file
                             + ", cause: Failed to create directory " + file.getParentFile() + "!");
@@ -151,8 +175,9 @@ public abstract class AbstractMetadataReport implements MetadataReport {
             reportTimerScheduler.scheduleAtFixedRate(
                     this::publishAll, calculateStartTime(), ONE_DAY_IN_MILLISECONDS, TimeUnit.MILLISECONDS);
         }
-
+        // dubbo.metadata-report.report-metadata配置项
         this.reportMetadata = reportServerURL.getParameter(REPORT_METADATA_KEY, false);
+        // dubbo.metadata-report.report-definition配置项
         this.reportDefinition = reportServerURL.getParameter(REPORT_DEFINITION_KEY, true);
     }
 
@@ -231,9 +256,12 @@ public abstract class AbstractMetadataReport implements MetadataReport {
         }
     }
 
+    /**
+     * 本地磁盘文件
+     */
     void loadProperties() {
         if (file != null && file.exists()) {
-            try (InputStream in = new FileInputStream(file)) {
+            try (InputStream in = Files.newInputStream(file.toPath())) {
                 properties.load(in);
                 if (logger.isInfoEnabled()) {
                     logger.info("Load service store file " + file + ", data: " + properties);
@@ -248,7 +276,6 @@ public abstract class AbstractMetadataReport implements MetadataReport {
         if (file == null) {
             return;
         }
-
         try {
             if (add) {
                 properties.setProperty(metadataIdentifier.getUniqueKey(KeyTypeEnum.UNIQUE_KEY), value);
@@ -261,7 +288,6 @@ public abstract class AbstractMetadataReport implements MetadataReport {
             } else {
                 reportCacheExecutor.execute(new SaveProperties(version));
             }
-
         } catch (Throwable t) {
             logger.warn(COMMON_UNEXPECTED_EXCEPTION, "", "", t.getMessage(), t);
         }
@@ -295,9 +321,11 @@ public abstract class AbstractMetadataReport implements MetadataReport {
         }
     }
 
-    private void storeProviderMetadataTask(
-            MetadataIdentifier providerMetadataIdentifier, ServiceDefinition serviceDefinition) {
-
+    /**
+     * 将provider的接口定义数据上报到元数据中心
+     */
+    private void storeProviderMetadataTask(MetadataIdentifier providerMetadataIdentifier,
+            ServiceDefinition serviceDefinition) {
         MetadataEvent metadataEvent = MetadataEvent.toServiceSubscribeEvent(
                 applicationModel, providerMetadataIdentifier.getUniqueServiceName());
         MetricsEventBus.post(
@@ -309,6 +337,7 @@ public abstract class AbstractMetadataReport implements MetadataReport {
                             logger.info("[METADATA_REGISTER] store provider metadata. Identifier : "
                                     + providerMetadataIdentifier + "; definition: " + serviceDefinition);
                         }
+                        // 存储provider数据
                         allMetadataReports.put(providerMetadataIdentifier, serviceDefinition);
                         failedReports.remove(providerMetadataIdentifier);
                         String data = JsonUtils.toJson(serviceDefinition);
@@ -328,8 +357,7 @@ public abstract class AbstractMetadataReport implements MetadataReport {
                         result = false;
                     }
                     return result;
-                },
-                aBoolean -> aBoolean);
+                }, aBoolean -> aBoolean);
     }
 
     @Override
@@ -431,6 +459,7 @@ public abstract class AbstractMetadataReport implements MetadataReport {
     }
 
     /**
+     * 重试
      * @return if need to continue
      */
     public boolean retry() {
@@ -451,13 +480,10 @@ public abstract class AbstractMetadataReport implements MetadataReport {
         if (metadataMap.isEmpty()) {
             return true;
         }
-        Iterator<Map.Entry<MetadataIdentifier, Object>> iterable =
-                metadataMap.entrySet().iterator();
-        while (iterable.hasNext()) {
-            Map.Entry<MetadataIdentifier, Object> item = iterable.next();
-            if (PROVIDER_SIDE.equals(item.getKey().getSide())) {
+        for (Map.Entry<MetadataIdentifier, Object> item : metadataMap.entrySet()) {
+            if (PROVIDER_SIDE.equals(item.getKey().getSide())) { // provider
                 this.storeProviderMetadata(item.getKey(), (FullServiceDefinition) item.getValue());
-            } else if (CONSUMER_SIDE.equals(item.getKey().getSide())) {
+            } else if (CONSUMER_SIDE.equals(item.getKey().getSide())) { // consumer
                 this.storeConsumerMetadata(item.getKey(), (Map) item.getValue());
             }
         }
@@ -490,18 +516,17 @@ public abstract class AbstractMetadataReport implements MetadataReport {
                 + ThreadLocalRandom.current().nextInt(FOUR_HOURS_IN_MILLISECONDS);
     }
 
-    class MetadataReportRetry {
+    public class MetadataReportRetry {
         protected final ErrorTypeAwareLogger logger = LoggerFactory.getErrorTypeAwareLogger(getClass());
 
-        final ScheduledExecutorService retryExecutor =
-                Executors.newScheduledThreadPool(0, new NamedThreadFactory("DubboMetadataReportRetryTimer", true));
+        final ScheduledExecutorService retryExecutor = Executors
+                .newScheduledThreadPool(0, new NamedThreadFactory("DubboMetadataReportRetryTimer", true));
         volatile ScheduledFuture retryScheduledFuture;
         final AtomicInteger retryCounter = new AtomicInteger(0);
         // retry task schedule period
         long retryPeriod;
         // if no failed report, wait how many times to run retry task.
         int retryTimesIfNonFail = 600;
-
         int retryLimit;
 
         public MetadataReportRetry(int retryTimes, int retryPeriod) {
@@ -509,39 +534,47 @@ public abstract class AbstractMetadataReport implements MetadataReport {
             this.retryLimit = retryTimes;
         }
 
+        /**
+         * 启动任务
+         */
         void startRetryTask() {
-            if (retryScheduledFuture == null) {
-                synchronized (retryCounter) {
-                    if (retryScheduledFuture == null) {
-                        retryScheduledFuture = retryExecutor.scheduleWithFixedDelay(
-                                () -> {
-                                    // Check and connect to the metadata
-                                    try {
-                                        int times = retryCounter.incrementAndGet();
-                                        logger.info("start to retry task for metadata report. retry times:" + times);
-                                        if (retry() && times > retryTimesIfNonFail) {
-                                            cancelRetryTask();
-                                        }
-                                        if (times > retryLimit) {
-                                            cancelRetryTask();
-                                        }
-                                    } catch (Throwable t) { // Defensive fault tolerance
-                                        logger.error(
-                                                COMMON_UNEXPECTED_EXCEPTION,
-                                                "",
-                                                "",
-                                                "Unexpected error occur at failed retry, cause: " + t.getMessage(),
-                                                t);
-                                    }
-                                },
-                                500,
-                                retryPeriod,
-                                TimeUnit.MILLISECONDS);
-                    }
+            if (retryScheduledFuture != null) {
+                return;
+            }
+            synchronized (retryCounter) {
+                if (retryScheduledFuture != null) {
+                   return;
                 }
+                retryScheduledFuture = retryExecutor.scheduleWithFixedDelay(
+                        () -> {
+                            // Check and connect to the metadata
+                            try {
+                                int times = retryCounter.incrementAndGet();
+                                logger.info("start to retry task for metadata report. retry times:" + times);
+                                if (retry() && times > retryTimesIfNonFail) {
+                                    cancelRetryTask();
+                                }
+                                if (times > retryLimit) {
+                                    cancelRetryTask();
+                                }
+                            } catch (Throwable t) { // Defensive fault tolerance
+                                logger.error(
+                                        COMMON_UNEXPECTED_EXCEPTION,
+                                        "",
+                                        "",
+                                        "Unexpected error occur at failed retry, cause: " + t.getMessage(),
+                                        t);
+                            }
+                        },
+                        500,
+                        retryPeriod,
+                        TimeUnit.MILLISECONDS);
             }
         }
 
+        /**
+         * 取消重试
+         */
         void cancelRetryTask() {
             if (retryScheduledFuture != null) {
                 retryScheduledFuture.cancel(false);
@@ -573,6 +606,9 @@ public abstract class AbstractMetadataReport implements MetadataReport {
         doSaveSubscriberData(subscriberMetadataIdentifier, encodedUrlList);
     }
 
+    /**
+     * 存储provider interface定义数据
+     */
     protected abstract void doStoreProviderMetadata(
             MetadataIdentifier providerMetadataIdentifier, String serviceDefinitions);
 

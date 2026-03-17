@@ -211,7 +211,8 @@ public class ApplicationConfig extends AbstractConfig {
     private String metadataType;
 
     /**
-     * Used to control whether to register the instance with the registry or not. Set to 'false' only when the instance is a pure consumer.
+     * Used to control whether to register the instance with the registry or not.
+     * Set to 'false' only when the instance is a pure consumer.
      */
     private Boolean registerConsumer;
 
@@ -844,7 +845,6 @@ public class ApplicationConfig extends AbstractConfig {
         if (parameters == null) {
             parameters = new HashMap<>();
         }
-
         Set<InfraAdapter> adapters = this.getExtensionLoader(InfraAdapter.class).getSupportedExtensionInstances();
         if (CollectionUtils.isNotEmpty(adapters)) {
             Map<String, String> inputParameters = new HashMap<>();

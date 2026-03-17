@@ -32,6 +32,9 @@ public class ListenerRegistryWrapper implements Registry {
             LoggerFactory.getErrorTypeAwareLogger(ListenerRegistryWrapper.class);
 
     private final Registry registry;
+    /**
+     * 监听器
+     */
     private final List<RegistryServiceListener> listeners;
 
     public ListenerRegistryWrapper(Registry registry, List<RegistryServiceListener> listeners) {
@@ -114,6 +117,9 @@ public class ListenerRegistryWrapper implements Registry {
         return registry;
     }
 
+    /**
+     * 进行事件通知
+     */
     private void listenerEvent(Consumer<RegistryServiceListener> consumer) {
         if (CollectionUtils.isNotEmpty(listeners)) {
             RuntimeException exception = null;

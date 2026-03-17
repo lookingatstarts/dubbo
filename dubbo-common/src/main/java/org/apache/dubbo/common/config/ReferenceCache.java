@@ -20,7 +20,14 @@ import org.apache.dubbo.config.ReferenceConfigBase;
 
 import java.util.List;
 
+/**
+ * 服务引用缓存
+ */
 public interface ReferenceCache {
+
+    /**
+     * 获取引用对象
+     */
     @SuppressWarnings("unchecked")
     default <T> T get(ReferenceConfigBase<T> referenceConfig) {
         return get(referenceConfig, true);

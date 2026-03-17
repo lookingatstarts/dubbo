@@ -23,6 +23,10 @@ import org.apache.dubbo.common.utils.SystemPropertyConfigUtils;
 import java.lang.annotation.Annotation;
 
 public class Dubbo2CompactUtils {
+
+    /**
+     * 是否允许@Actived 支持顺序比较
+     */
     private static volatile boolean enabled = true;
     private static final Class<? extends Annotation> REFERENCE_CLASS;
     private static final Class<? extends Annotation> SERVICE_CLASS;
@@ -39,6 +43,7 @@ public class Dubbo2CompactUtils {
 
     private static void initEnabled() {
         try {
+            // dubbo.compact.enable
             String fromProp =
                     SystemPropertyConfigUtils.getSystemProperty(CommonConstants.DubboProperty.DUBBO2_COMPACT_ENABLE);
             if (StringUtils.isNotEmpty(fromProp)) {

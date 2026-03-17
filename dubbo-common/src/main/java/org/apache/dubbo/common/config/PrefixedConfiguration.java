@@ -18,10 +18,12 @@ package org.apache.dubbo.common.config;
 
 import org.apache.dubbo.common.utils.StringUtils;
 
+/**
+ * 前缀
+ */
 public class PrefixedConfiguration implements Configuration {
 
     private final String prefix;
-
     private final Configuration origin;
 
     public PrefixedConfiguration(Configuration origin, String prefix) {

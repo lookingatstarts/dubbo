@@ -68,21 +68,36 @@ public class DefaultModuleDeployer extends AbstractDeployer<ModuleModel> impleme
     private static final ErrorTypeAwareLogger logger =
             LoggerFactory.getErrorTypeAwareLogger(DefaultModuleDeployer.class);
 
+    /**
+     * 异步暴露的服务
+     */
     private final List<CompletableFuture<?>> asyncExportingFutures = new ArrayList<>();
-
     private final List<CompletableFuture<?>> asyncReferringFutures = new ArrayList<>();
-
+    /**
+     * 已暴露的服务
+     */
     private final List<ServiceConfigBase<?>> exportedServices = new ArrayList<>();
 
     private final ModuleModel moduleModel;
-
+    /**
+     * todo
+     */
     private final FrameworkExecutorRepository frameworkExecutorRepository;
+    /**
+     * application 线程池仓库
+     */
     private final ExecutorRepository executorRepository;
-
+    /**
+     * 配置管理器
+     */
     private final ModuleConfigManager configManager;
-
+    /**
+     * 缓存
+     */
     private final SimpleReferenceCache referenceCache;
-
+    /**
+     * ApplicationDeployer
+     */
     private final ApplicationDeployer applicationDeployer;
     private CompletableFuture startFuture;
     private Boolean background;
@@ -106,8 +121,7 @@ public class DefaultModuleDeployer extends AbstractDeployer<ModuleModel> impleme
         executorRepository = ExecutorRepository.getInstance(moduleModel.getApplicationModel());
         referenceCache = SimpleReferenceCache.newCache();
         applicationDeployer = DefaultApplicationDeployer.get(moduleModel);
-
-        // load spi listener
+        // 监听器
         Set<ModuleDeployListener> listeners =
                 moduleModel.getExtensionLoader(ModuleDeployListener.class).getSupportedExtensionInstances();
         for (ModuleDeployListener listener : listeners) {
@@ -115,35 +129,35 @@ public class DefaultModuleDeployer extends AbstractDeployer<ModuleModel> impleme
         }
     }
 
+    /**
+     * DefaultApplicationDeployer调用
+     */
     @Override
     public void initialize() throws IllegalStateException {
         if (initialized) {
             return;
         }
-        // Ensure that the initialization is completed when concurrent calls
+        // DCL
         synchronized (this) {
             if (initialized) {
                 return;
             }
+            // 初始化开始，通知观察者
             onInitialize();
-
+            // 加载并刷新配置
             loadConfigs();
-
-            // read ModuleConfig
+            // 获取ModuleConfig
             ModuleConfig moduleConfig = moduleModel
                     .getConfigManager()
                     .getModule()
                     .orElseThrow(() -> new IllegalStateException("Default module config is not initialized"));
             exportAsync = Boolean.TRUE.equals(moduleConfig.getExportAsync());
             referAsync = Boolean.TRUE.equals(moduleConfig.getReferAsync());
-
             // start in background
             background = moduleConfig.getBackground();
-            if (background == null) {
-                // compatible with old usages
+            if (background == null) { // 兼容老版ProviderConfig ConsumerConfig
                 background = isExportBackground() || isReferBackground();
             }
-
             initialized = true;
             if (logger.isInfoEnabled()) {
                 logger.info(getIdentifier() + " has been initialized!");
@@ -155,27 +169,24 @@ public class DefaultModuleDeployer extends AbstractDeployer<ModuleModel> impleme
     public Future start() throws IllegalStateException {
         // initialize，maybe deadlock applicationDeployer lock & moduleDeployer lock
         applicationDeployer.initialize();
-
         return startSync();
     }
 
+    /**
+     * 同步启动
+     */
     private synchronized Future startSync() throws IllegalStateException {
         if (isStopping() || isStopped() || isFailed()) {
             throw new IllegalStateException(getIdentifier() + " is stopping or stopped, can not start again");
         }
-
         try {
             if (isStarting() || isStarted() || isCompletion()) {
                 return startFuture;
             }
-
             onModuleStarting();
-
             initialize();
-
-            // export services
+            // 暴露服务
             exportServices();
-
             // prepare application instance
             // exclude internal module to avoid wait itself
             if (moduleModel != moduleModel.getApplicationModel().getInternalModule()) {
@@ -184,7 +195,6 @@ public class DefaultModuleDeployer extends AbstractDeployer<ModuleModel> impleme
 
             // refer services
             referServices();
-
             // if no async export/refer services, just set started
             if (asyncExportingFutures.isEmpty() && asyncReferringFutures.isEmpty()) {
                 // publish module started event
@@ -344,6 +354,9 @@ public class DefaultModuleDeployer extends AbstractDeployer<ModuleModel> impleme
         onModuleStopped();
     }
 
+    /**
+     * 初始化阶段，通知观察者
+     */
     private void onInitialize() {
         for (DeployListener<ModuleModel> listener : listeners) {
             try {
@@ -353,13 +366,13 @@ public class DefaultModuleDeployer extends AbstractDeployer<ModuleModel> impleme
                         CONFIG_FAILED_START_MODEL,
                         "",
                         "",
-                        getIdentifier() + " an exception occurred when handle initialize event",
-                        e);
+                        getIdentifier() + " an exception occurred when handle initialize event", e);
             }
         }
     }
 
     private void onModuleStarting() {
+        // 开启启动
         setStarting();
         startFuture = new CompletableFuture();
         logger.info(getIdentifier() + " is starting.");
@@ -432,19 +445,21 @@ public class DefaultModuleDeployer extends AbstractDeployer<ModuleModel> impleme
     }
 
     private void loadConfigs() {
-        // load module configs
         moduleModel.getConfigManager().loadConfigs();
         moduleModel.getConfigManager().refreshAll();
     }
 
+    /**
+     * 暴露服务
+     */
     private void exportServices() {
-        for (ServiceConfigBase sc : configManager.getServices()) {
+        for (ServiceConfigBase<?> sc : configManager.getServices()) {
             exportServiceInternal(sc);
         }
     }
 
     private void registerServices() {
-        for (ServiceConfigBase sc : configManager.getServices()) {
+        for (ServiceConfigBase<?> sc : configManager.getServices()) {
             if (!Boolean.FALSE.equals(sc.isRegister())) {
                 registerServiceInternal(sc);
             }
@@ -460,14 +475,19 @@ public class DefaultModuleDeployer extends AbstractDeployer<ModuleModel> impleme
         }
     }
 
-    private void exportServiceInternal(ServiceConfigBase sc) {
+    /**
+     * 暴露服务
+     */
+    private void exportServiceInternal(ServiceConfigBase<?> sc) {
         ServiceConfig<?> serviceConfig = (ServiceConfig<?>) sc;
+        // 刷新配置
         if (!serviceConfig.isRefreshed()) {
             serviceConfig.refresh();
         }
         if (sc.isExported()) {
             return;
         }
+        // 异步暴露服务
         if (exportAsync || sc.shouldExportAsync()) {
             ExecutorService executor = executorRepository.getServiceExportExecutor();
             CompletableFuture<Void> future = CompletableFuture.runAsync(
@@ -488,15 +508,15 @@ public class DefaultModuleDeployer extends AbstractDeployer<ModuleModel> impleme
                         }
                     },
                     executor);
-
             asyncExportingFutures.add(future);
         } else {
+            // 同步暴露服务
             if (!sc.isExported()) {
                 sc.export(RegisterTypeEnum.AUTO_REGISTER_BY_DEPLOYER);
                 exportedServices.add(sc);
             }
         }
-
+        // 是否指定了配置中心
         if (serviceConfig.hasRegistrySpecified()) {
             registryInteracted = true;
         }

@@ -58,30 +58,36 @@ import static org.apache.dubbo.rpc.RpcException.REGISTRY_EXCEPTION;
 
 /**
  * Nacos {@link ServiceDiscovery} implementation
- *
+ * nacos实现的服务发现
  * @see ServiceDiscovery
  * @since 2.7.5
  */
 public class NacosServiceDiscovery extends AbstractServiceDiscovery {
 
-    private final ErrorTypeAwareLogger logger = LoggerFactory.getErrorTypeAwareLogger(getClass());
-
-    private final String group;
-
-    private final NacosNamingServiceWrapper namingService;
-
     private static final String NACOS_SD_USE_DEFAULT_GROUP_KEY = "dubbo.nacos-service-discovery.use-default-group";
 
+    private final ErrorTypeAwareLogger logger = LoggerFactory.getErrorTypeAwareLogger(getClass());
+
+    /**
+     * group分组
+     */
+    private final String group;
+    /**
+     * 客户端
+     */
+    private final NacosNamingServiceWrapper namingService;
+    /**
+     * 观察者设计模式
+     */
     private final ConcurrentHashMap<String, NacosEventListener> eventListeners = new ConcurrentHashMap<>();
 
     public NacosServiceDiscovery(ApplicationModel applicationModel, URL registryURL) {
         super(applicationModel, registryURL);
         this.namingService = createNamingService(registryURL);
         // backward compatibility for 3.0.x
-        this.group = Boolean.parseBoolean(
-                        ConfigurationUtils.getProperty(applicationModel, NACOS_SD_USE_DEFAULT_GROUP_KEY, "false"))
-                ? DEFAULT_GROUP
-                : getGroup(registryURL);
+        String userDefaultGroup = ConfigurationUtils
+                .getProperty(applicationModel, NACOS_SD_USE_DEFAULT_GROUP_KEY, "false");
+        this.group = Boolean.parseBoolean(userDefaultGroup) ? DEFAULT_GROUP : getGroup(registryURL);
     }
 
     @Override
@@ -110,12 +116,10 @@ public class NacosServiceDiscovery extends AbstractServiceDiscovery {
     protected void doUpdate(ServiceInstance oldServiceInstance, ServiceInstance newServiceInstance)
             throws RuntimeException {
         if (EMPTY_REVISION.equals(getExportedServicesRevision(newServiceInstance))
-                || EMPTY_REVISION.equals(
-                        oldServiceInstance.getMetadata().get(EXPORTED_SERVICES_REVISION_PROPERTY_NAME))) {
+                || EMPTY_REVISION.equals(oldServiceInstance.getMetadata().get(EXPORTED_SERVICES_REVISION_PROPERTY_NAME))) {
             super.doUpdate(oldServiceInstance, newServiceInstance);
             return;
         }
-
         if (!Objects.equals(newServiceInstance.getHost(), oldServiceInstance.getHost())
                 || !Objects.equals(newServiceInstance.getPort(), oldServiceInstance.getPort())) {
             // Ignore if id changed. Should unregister first.
@@ -125,7 +129,6 @@ public class NacosServiceDiscovery extends AbstractServiceDiscovery {
 
         Instance oldInstance = toInstance(oldServiceInstance);
         Instance newInstance = toInstance(newServiceInstance);
-
         try {
             this.serviceInstance = newServiceInstance;
             reportMetadata(newServiceInstance.getServiceMetadata());
@@ -149,7 +152,8 @@ public class NacosServiceDiscovery extends AbstractServiceDiscovery {
     @Override
     public List<ServiceInstance> getInstances(String serviceName) throws NullPointerException {
         return ThrowableFunction.execute(
-                namingService, service -> service.selectInstances(serviceName, group, true).stream()
+                namingService, service -> service.selectInstances(serviceName, group, true)
+                        .stream()
                         .map((i) -> NacosNamingServiceUtils.toServiceInstance(registryURL, i))
                         .collect(Collectors.toList()));
     }
@@ -206,7 +210,11 @@ public class NacosServiceDiscovery extends AbstractServiceDiscovery {
         }
     }
 
+    /**
+     *  nacos事件监听器
+     */
     public class NacosEventListener implements EventListener {
+
         private final Set<ServiceInstancesChangedListener> listeners = new ConcurrentHashSet<>();
 
         @Override
@@ -237,6 +245,9 @@ public class NacosServiceDiscovery extends AbstractServiceDiscovery {
         return registryURL;
     }
 
+    /**
+     * 处理nacos实例变化事件
+     */
     private void handleEvent(NamingEvent event, ServiceInstancesChangedListener listener) {
         String serviceName = event.getServiceName();
         List<ServiceInstance> serviceInstances = event.getInstances().stream()

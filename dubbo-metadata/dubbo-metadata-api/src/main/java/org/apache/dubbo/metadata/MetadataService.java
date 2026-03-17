@@ -55,8 +55,6 @@ public interface MetadataService {
 
     /**
      * Gets the current Dubbo Service name
-     *
-     * @return non-null
      */
     String serviceName();
 

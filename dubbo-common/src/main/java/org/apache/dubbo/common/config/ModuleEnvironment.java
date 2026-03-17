@@ -29,24 +29,26 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicBoolean;
 
+/**
+ * 模块Environment
+ */
 public class ModuleEnvironment extends Environment implements ModuleExt {
-
-    // delegate
 
     private static final ErrorTypeAwareLogger logger = LoggerFactory.getErrorTypeAwareLogger(ModuleEnvironment.class);
 
     public static final String NAME = "moduleEnvironment";
 
     private final AtomicBoolean initialized = new AtomicBoolean(false);
-
     private final ModuleModel moduleModel;
-
+    /**
+     * 委托给Application的Environment
+     */
     private final Environment applicationDelegate;
-
+    /**
+     * 自定义properties配置
+     */
     private OrderedPropertiesConfiguration orderedPropertiesConfiguration;
-
     private CompositeConfiguration dynamicGlobalConfiguration;
-
     private DynamicConfiguration dynamicConfiguration;
 
     public ModuleEnvironment(ModuleModel moduleModel) {
@@ -65,9 +67,10 @@ public class ModuleEnvironment extends Environment implements ModuleExt {
     @Override
     public Configuration getPrefixedConfiguration(AbstractConfig config, String prefix) {
         CompositeConfiguration compositeConfiguration = new CompositeConfiguration();
+        // application的配置
         compositeConfiguration.addConfiguration(applicationDelegate.getPrefixedConfiguration(config, prefix));
+        // module自己的配置
         compositeConfiguration.addConfiguration(orderedPropertiesConfiguration);
-
         return new PrefixedConfiguration(compositeConfiguration, prefix);
     }
 
@@ -97,7 +100,6 @@ public class ModuleEnvironment extends Environment implements ModuleExt {
             configuration.addConfiguration(orderedPropertiesConfiguration);
             return configuration;
         }
-
         if (dynamicGlobalConfiguration == null) {
             dynamicGlobalConfiguration = new CompositeConfiguration();
             dynamicGlobalConfiguration.addConfiguration(dynamicConfiguration);

@@ -33,14 +33,26 @@ import java.util.Set;
 import java.util.concurrent.ConcurrentNavigableMap;
 import java.util.concurrent.ConcurrentSkipListMap;
 
+/**
+ * interface 服务接口描述器
+ */
 public class ReflectionServiceDescriptor implements ServiceDescriptor {
+
     private final String interfaceName;
     private final Class<?> serviceInterfaceClass;
-    // to accelerate search
+    /**
+     * to accelerate(加速) search
+     * key=方法名
+     */
     private final Map<String, List<MethodDescriptor>> methods = new HashMap<>();
+    /**
+     * Map<方法名，Map<方法签名,MethodDescriptor>>
+     */
     private final Map<String, Map<String, MethodDescriptor>> descToMethods = new HashMap<>();
-    private final ConcurrentNavigableMap<String, FullServiceDefinition> serviceDefinitions =
-            new ConcurrentSkipListMap<>();
+    /**
+     * todo
+     */
+    private final ConcurrentNavigableMap<String, FullServiceDefinition> serviceDefinitions = new ConcurrentSkipListMap<>();
 
     public ReflectionServiceDescriptor(String interfaceName, Class<?> interfaceClass) {
         this.interfaceName = interfaceName;
@@ -64,17 +76,17 @@ public class ReflectionServiceDescriptor implements ServiceDescriptor {
                 (k) -> ServiceDefinitionBuilder.buildFullDefinition(serviceInterfaceClass, Collections.emptyMap()));
     }
 
+    /**
+     * 返回获取方法
+     */
     private void initMethods() {
         Method[] methodsToExport = this.serviceInterfaceClass.getMethods();
         for (Method method : methodsToExport) {
             method.setAccessible(true);
-
             MethodDescriptor methodDescriptor = new ReflectionMethodDescriptor(method);
-
             List<MethodDescriptor> methodModels = methods.computeIfAbsent(method.getName(), (k) -> new ArrayList<>(1));
             methodModels.add(methodDescriptor);
         }
-
         methods.forEach((methodName, methodList) -> {
             Map<String, MethodDescriptor> descMap = descToMethods.computeIfAbsent(methodName, k -> new HashMap<>());
             // not support BI_STREAM and SERVER_STREAM at the same time, for example,
@@ -108,10 +120,6 @@ public class ReflectionServiceDescriptor implements ServiceDescriptor {
 
     /**
      * Does not use Optional as return type to avoid potential performance decrease.
-     *
-     * @param methodName
-     * @param params
-     * @return
      */
     public MethodDescriptor getMethod(String methodName, String params) {
         Map<String, MethodDescriptor> methods = descToMethods.get(methodName);
@@ -123,10 +131,6 @@ public class ReflectionServiceDescriptor implements ServiceDescriptor {
 
     /**
      * Does not use Optional as return type to avoid potential performance decrease.
-     *
-     * @param methodName
-     * @param paramTypes
-     * @return
      */
     public MethodDescriptor getMethod(String methodName, Class<?>[] paramTypes) {
         List<MethodDescriptor> methodModels = methods.get(methodName);

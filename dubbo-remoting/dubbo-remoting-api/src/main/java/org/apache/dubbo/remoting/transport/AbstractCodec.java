@@ -40,8 +40,8 @@ public abstract class AbstractCodec implements Codec2, ScopeModelAware {
     private static final ErrorTypeAwareLogger logger = LoggerFactory.getErrorTypeAwareLogger(AbstractCodec.class);
 
     private static final String CLIENT_SIDE = "client";
-
     private static final String SERVER_SIDE = "server";
+
     protected FrameworkModel frameworkModel;
 
     @Override
@@ -49,6 +49,9 @@ public abstract class AbstractCodec implements Codec2, ScopeModelAware {
         this.frameworkModel = frameworkModel;
     }
 
+    /**
+     * 数据大小是否超过最大限制
+     */
     protected static void checkPayload(Channel channel, long size) throws IOException {
         int payload = getPayload(channel);
         boolean overPayload = isOverPayload(payload, size);

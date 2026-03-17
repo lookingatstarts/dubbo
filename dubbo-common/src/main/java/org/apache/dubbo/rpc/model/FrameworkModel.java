@@ -47,38 +47,56 @@ public class FrameworkModel extends ScopeModel {
     protected static final Logger LOGGER = LoggerFactory.getLogger(FrameworkModel.class);
 
     public static final String NAME = "FrameworkModel";
+    /**
+     * FrameworkModel id自增器
+     */
     private static final AtomicLong index = new AtomicLong(1);
-
+    /**
+     * 全局锁
+     */
     private static final Object globalLock = new Object();
-
+    /**
+     * 默认的FrameworkModel
+     */
     private static volatile FrameworkModel defaultInstance;
-
     private static final List<FrameworkModel> allInstances = new CopyOnWriteArrayList<>();
 
     // ========================= Static Fields End ===================================
-
-    // internal app index is 0, default app index is 1
+    /**
+     * internal app index is 0, default app index is 1
+     * 同一个framework下application id自增器，内部的为0，默认的为1，其他的从2开始自增
+     */
     private final AtomicLong appIndex = new AtomicLong(0);
-
+    /**
+     * 默认application级别
+     */
     private volatile ApplicationModel defaultAppModel;
-
-    private final List<ApplicationModel> applicationModels = new CopyOnWriteArrayList<>();
-
-    private final List<ApplicationModel> pubApplicationModels = new CopyOnWriteArrayList<>();
-
-    private final FrameworkServiceRepository serviceRepository;
-
+    /**
+     * 内部application级别
+     */
     private final ApplicationModel internalApplicationModel;
-
+    /**
+     * application级别 = pubApplicationModels + internalApplicationModel
+     */
+    private final List<ApplicationModel> applicationModels = new CopyOnWriteArrayList<>();
+    /**
+     * 公共应用级别
+     */
+    private final List<ApplicationModel> pubApplicationModels = new CopyOnWriteArrayList<>();
+    /**
+     * 管理ProviderModel
+     */
+    private final FrameworkServiceRepository serviceRepository;
     private final ReentrantLock destroyLock = new ReentrantLock();
 
     /**
-     * Use {@link FrameworkModel#newModel()} to create a new model
+     * 创建FrameworkModel
      */
     public FrameworkModel() {
         super(null, ExtensionScope.FRAMEWORK, false);
         synchronized (globalLock) {
             synchronized (instLock) {
+                // 唯一标识：1
                 this.setInternalId(String.valueOf(index.getAndIncrement()));
                 // register FrameworkModel instance early
                 allInstances.add(this);
@@ -86,18 +104,15 @@ public class FrameworkModel extends ScopeModel {
                     LOGGER.info(getDesc() + " is created");
                 }
                 initialize();
-
                 TypeDefinitionBuilder.initBuilders(this);
-
                 serviceRepository = new FrameworkServiceRepository(this);
-
-                ExtensionLoader<ScopeModelInitializer> initializerExtensionLoader =
-                        this.getExtensionLoader(ScopeModelInitializer.class);
+                // ScopeModel初始化
+                ExtensionLoader<ScopeModelInitializer> initializerExtensionLoader = this.getExtensionLoader(ScopeModelInitializer.class);
                 Set<ScopeModelInitializer> initializers = initializerExtensionLoader.getSupportedExtensionInstances();
                 for (ScopeModelInitializer initializer : initializers) {
                     initializer.initializeFrameworkModel(this);
                 }
-
+                // 创建内部application
                 internalApplicationModel = new ApplicationModel(this, true);
                 internalApplicationModel
                         .getApplicationConfigManager()
@@ -172,9 +187,9 @@ public class FrameworkModel extends ScopeModel {
 
     /**
      * During destroying the default FrameworkModel, the FrameworkModel.defaultModel() or ApplicationModel.defaultModel()
-     * will return a broken model, maybe cause unpredictable problem.
-     * Recommendation: Avoid using the default model as much as possible.
-     * @return the global default FrameworkModel
+     * will return a broken model, maybe cause unpredictable(不可预测的) problem.
+     * Recommendation(推荐): Avoid using the default model as much as possible.(尽量避免使用defaultModel)
+     * @return the global default FrameworkModel(全局默认的FrameworkModel)
      */
     public static FrameworkModel defaultModel() {
         FrameworkModel instance = defaultInstance;
@@ -225,7 +240,6 @@ public class FrameworkModel extends ScopeModel {
     public ApplicationModel defaultApplication() {
         ApplicationModel appModel = this.defaultAppModel;
         if (appModel == null) {
-            // check destroyed before acquire inst lock, avoid blocking during destroying
             checkDestroyed();
             resetDefaultAppModel();
             if ((appModel = this.defaultAppModel) == null) {
@@ -246,13 +260,13 @@ public class FrameworkModel extends ScopeModel {
     }
 
     void addApplication(ApplicationModel applicationModel) {
-        // can not add new application if it's destroying
         checkDestroyed();
         synchronized (instLock) {
             if (!this.applicationModels.contains(applicationModel)) {
+                // 父ip.自增
                 applicationModel.setInternalId(buildInternalId(getInternalId(), appIndex.getAndIncrement()));
                 this.applicationModels.add(applicationModel);
-                if (!applicationModel.isInternal()) {
+                if (!applicationModel.isInternal()) { // 非内部
                     this.pubApplicationModels.add(applicationModel);
                 }
             }
@@ -302,7 +316,7 @@ public class FrameworkModel extends ScopeModel {
                 return;
             }
             ApplicationModel oldDefaultAppModel = this.defaultAppModel;
-            if (pubApplicationModels.size() > 0) {
+            if (!pubApplicationModels.isEmpty()) {
                 this.defaultAppModel = pubApplicationModels.get(0);
             } else {
                 this.defaultAppModel = null;
@@ -316,13 +330,16 @@ public class FrameworkModel extends ScopeModel {
         }
     }
 
+    /**
+     * 重置defaultFrameworkModel
+     */
     private static void resetDefaultFrameworkModel() {
         synchronized (globalLock) {
             if (defaultInstance != null && !defaultInstance.isDestroyed()) {
                 return;
             }
             FrameworkModel oldDefaultFrameworkModel = defaultInstance;
-            if (allInstances.size() > 0) {
+            if (!allInstances.isEmpty()) {
                 defaultInstance = allInstances.get(0);
             } else {
                 defaultInstance = null;
@@ -341,7 +358,7 @@ public class FrameworkModel extends ScopeModel {
     }
 
     /**
-     * Get all application models except for the internal application model.
+     * Get all application models except for the internal application model.(不包含internal)
      */
     public List<ApplicationModel> getApplicationModels() {
         synchronized (globalLock) {
@@ -350,7 +367,7 @@ public class FrameworkModel extends ScopeModel {
     }
 
     /**
-     * Get all application models including the internal application model.
+     * Get all application models including the internal application model.(包含internal)
      */
     public List<ApplicationModel> getAllApplicationModels() {
         synchronized (globalLock) {

@@ -30,12 +30,12 @@ import java.util.List;
 import static org.apache.dubbo.common.constants.LoggerCodeConstants.CONFIG_API_WRONG_USE;
 
 /**
- * A impl of ReferenceCache for Application
+ * Composite：复合的
+ * ApplicationModel可能有多个ModuleModel,每个ModuleModel都有一个SimpleReferenceCache
  */
 public class CompositeReferenceCache implements ReferenceCache {
 
-    private static final ErrorTypeAwareLogger logger =
-            LoggerFactory.getErrorTypeAwareLogger(CompositeReferenceCache.class);
+    private static final ErrorTypeAwareLogger logger = LoggerFactory.getErrorTypeAwareLogger(CompositeReferenceCache.class);
 
     private final ApplicationModel applicationModel;
 
@@ -45,16 +45,15 @@ public class CompositeReferenceCache implements ReferenceCache {
 
     @Override
     public <T> T get(ReferenceConfigBase<T> referenceConfig, boolean check) {
-
         Class<?> type = referenceConfig.getInterfaceClass();
-        String key = BaseServiceMetadata.buildServiceKey(
-                type.getName(), referenceConfig.getGroup(), referenceConfig.getVersion());
-
+        // group/interface:version格式
+        String key = BaseServiceMetadata.buildServiceKey(type.getName(), referenceConfig.getGroup(), referenceConfig.getVersion());
         boolean singleton = referenceConfig.getSingleton() == null || referenceConfig.getSingleton();
         T proxy = null;
         if (singleton) {
             proxy = get(key, (Class<T>) type);
         } else {
+            // 非单例对象不要调用该方法
             logger.warn(
                     CONFIG_API_WRONG_USE,
                     "the api method is being used incorrectly",
@@ -70,6 +69,7 @@ public class CompositeReferenceCache implements ReferenceCache {
 
     @Override
     public <T> T get(String key, Class<T> type) {
+        // 获取ModuleModel
         for (ModuleModel moduleModel : applicationModel.getModuleModels()) {
             T proxy = moduleModel.getDeployer().getReferenceCache().get(key, type);
             if (proxy != null) {

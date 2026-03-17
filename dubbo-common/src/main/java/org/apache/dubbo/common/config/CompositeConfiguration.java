@@ -27,30 +27,28 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import static org.apache.dubbo.common.constants.LoggerCodeConstants.CONFIG_FAILED_LOAD_ENV_VARIABLE;
 
 /**
+ * 按配置有了优先级
  * This is an abstraction specially customized for the sequence Dubbo retrieves properties.
  */
 public class CompositeConfiguration implements Configuration {
+
     private final ErrorTypeAwareLogger logger = LoggerFactory.getErrorTypeAwareLogger(CompositeConfiguration.class);
 
-    /**
-     * List holding all the configuration
-     */
     private final List<Configuration> configList = new CopyOnWriteArrayList<>();
-
     // FIXME, consider change configList to SortedMap to replace this boolean status.
     private boolean dynamicIncluded;
 
     public CompositeConfiguration() {}
 
     public CompositeConfiguration(Configuration... configurations) {
-        if (ArrayUtils.isNotEmpty(configurations)) {
-            Arrays.stream(configurations)
-                    .filter(config -> !configList.contains(config))
-                    .forEach(configList::add);
+        if (ArrayUtils.isEmpty(configurations)) {
+           return;
         }
+        Arrays.stream(configurations)
+                .filter(config -> !configList.contains(config))
+                .forEach(configList::add);
     }
 
-    // FIXME, consider changing configList to SortedMap to replace this boolean status.
     public boolean isDynamicIncluded() {
         return dynamicIncluded;
     }
@@ -74,6 +72,9 @@ public class CompositeConfiguration implements Configuration {
         this.configList.add(pos, configuration);
     }
 
+    /**
+     * configList按照优先级排序后，从优先级高的configuration获取到配置获取返回
+     */
     @Override
     public Object getInternalProperty(String key) {
         for (Configuration config : configList) {

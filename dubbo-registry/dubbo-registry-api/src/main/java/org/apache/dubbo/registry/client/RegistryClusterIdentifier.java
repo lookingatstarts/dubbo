@@ -25,6 +25,7 @@ import static org.apache.dubbo.common.constants.RegistryConstants.REGISTRY_CLUST
 
 @SPI
 public interface RegistryClusterIdentifier {
+
     String providerKey(URL url);
 
     String consumerKey(URL url);

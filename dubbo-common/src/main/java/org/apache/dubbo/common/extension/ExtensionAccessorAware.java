@@ -17,6 +17,8 @@
 package org.apache.dubbo.common.extension;
 
 /**
+ * ExtensionAccessor装配器
+ *
  * SPI extension can implement this aware interface to obtain appropriate {@link ExtensionAccessor} instance.
  */
 public interface ExtensionAccessorAware {

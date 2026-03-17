@@ -47,6 +47,9 @@ public class ModuleModel extends ScopeModel {
     private volatile ModuleEnvironment moduleEnvironment;
     private volatile ModuleConfigManager moduleConfigManager;
     private volatile ModuleDeployer deployer;
+    /**
+     * 生命周期由外部管理
+     */
     private boolean lifeCycleManagedExternally = false;
 
     protected ModuleModel(ApplicationModel applicationModel) {

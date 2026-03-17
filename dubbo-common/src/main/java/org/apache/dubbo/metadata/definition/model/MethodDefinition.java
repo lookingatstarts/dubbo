@@ -28,6 +28,7 @@ import static org.apache.dubbo.metadata.definition.model.TypeDefinition.formatTy
 
 /**
  * 2015/1/27.
+ * 方法定义：方法名 参数列表 返回值
  */
 public class MethodDefinition implements Serializable {
 

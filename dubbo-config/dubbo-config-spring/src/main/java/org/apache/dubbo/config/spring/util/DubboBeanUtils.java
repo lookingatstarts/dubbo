@@ -84,6 +84,7 @@ public interface DubboBeanUtils {
                 registry, DubboConfigAliasPostProcessor.BEAN_NAME, DubboConfigAliasPostProcessor.class);
 
         // register ApplicationListeners
+        // 注册监听器
         registerInfrastructureBean(
                 registry, DubboDeployApplicationListener.class.getName(), DubboDeployApplicationListener.class);
         registerInfrastructureBean(
@@ -218,6 +219,9 @@ public interface DubboBeanUtils {
         return null;
     }
 
+    /**
+     * 从spring容器中获取ModuleModel
+     */
     static ModuleModel getModuleModel(BeanFactory beanFactory) {
         String beanName = ModuleModel.class.getName();
         if (beanFactory != null && beanFactory.containsBean(beanName)) {

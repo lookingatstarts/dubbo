@@ -25,6 +25,9 @@ import static org.apache.dubbo.common.constants.CommonConstants.REVISION_KEY;
  */
 public class SubscriberMetadataIdentifier extends BaseApplicationMetadataIdentifier implements BaseMetadataIdentifier {
 
+    /**
+     * 版本号
+     */
     private String revision;
 
     public SubscriberMetadataIdentifier() {}

@@ -124,9 +124,7 @@ public class ServiceInstanceMetadataUtils {
 
     /**
      * The revision for all exported Dubbo services from the specified {@link ServiceInstance}.
-     *
-     * @param serviceInstance the specified {@link ServiceInstance}
-     * @return <code>null</code> if not exits
+     * 从服务实例中获取revision
      */
     public static String getExportedServicesRevision(ServiceInstance serviceInstance) {
         return Optional.ofNullable(serviceInstance.getServiceMetadata())
@@ -250,12 +248,14 @@ public class ServiceInstanceMetadataUtils {
         });
     }
 
+    /**
+     * 定制化设置ServiceInstance
+     */
     public static void customizeInstance(ServiceInstance instance, ApplicationModel applicationModel) {
         ExtensionLoader<ServiceInstanceCustomizer> loader =
                 instance.getOrDefaultApplicationModel().getExtensionLoader(ServiceInstanceCustomizer.class);
         // FIXME, sort customizer before apply
         loader.getSupportedExtensionInstances().forEach(customizer -> {
-            // customize
             customizer.customize(instance, applicationModel);
         });
     }

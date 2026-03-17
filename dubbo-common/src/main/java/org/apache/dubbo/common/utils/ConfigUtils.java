@@ -164,6 +164,7 @@ public class ConfigUtils {
      * @return
      */
     public static Properties getProperties(Set<ClassLoader> classLoaders) {
+        // dubbo.properties.file配置设置dubbo.properties文件的目录，默认为dubbo.properties
         String path = SystemPropertyConfigUtils.getSystemProperty(CommonConstants.DubboProperty.DUBBO_PROPERTIES_KEY);
         if (StringUtils.isEmpty(path)) {
             path = System.getenv(CommonConstants.DubboProperty.DUBBO_PROPERTIES_KEY);
@@ -378,6 +379,9 @@ public class ConfigUtils {
         return file.exists();
     }
 
+    /**
+     * 进程ID
+     */
     public static int getPid() {
         if (PID < 0) {
             try {

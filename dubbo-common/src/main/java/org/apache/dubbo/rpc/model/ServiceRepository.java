@@ -28,8 +28,8 @@ public class ServiceRepository {
 
     public static final String NAME = "repository";
 
-    private final AtomicBoolean initialized = new AtomicBoolean(false);
     private final ApplicationModel applicationModel;
+    private final AtomicBoolean initialized = new AtomicBoolean(false);
 
     public ServiceRepository(ApplicationModel applicationModel) {
         this.applicationModel = applicationModel;

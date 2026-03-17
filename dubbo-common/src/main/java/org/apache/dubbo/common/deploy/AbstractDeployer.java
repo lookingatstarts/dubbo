@@ -37,14 +37,13 @@ public abstract class AbstractDeployer<E extends ScopeModel> implements Deployer
     private static final ErrorTypeAwareLogger logger = LoggerFactory.getErrorTypeAwareLogger(AbstractDeployer.class);
 
     private volatile DeployState state = PENDING;
-
     private volatile Throwable lastError;
-
     protected volatile boolean initialized = false;
-
     protected List<DeployListener<E>> listeners = new CopyOnWriteArrayList<>();
-
-    private E scopeModel;
+    /**
+     * 范围
+     */
+    private final E scopeModel;
 
     public AbstractDeployer(E scopeModel) {
         this.scopeModel = scopeModel;
@@ -109,6 +108,9 @@ public abstract class AbstractDeployer<E extends ScopeModel> implements Deployer
         this.state = PENDING;
     }
 
+    /**
+     * 启动
+     */
     protected void setStarting() {
         this.state = STARTING;
         for (DeployListener<E> listener : listeners) {
@@ -125,6 +127,9 @@ public abstract class AbstractDeployer<E extends ScopeModel> implements Deployer
         }
     }
 
+    /**
+     * 启动完成
+     */
     protected void setStarted() {
         this.state = STARTED;
         for (DeployListener<E> listener : listeners) {
@@ -141,6 +146,9 @@ public abstract class AbstractDeployer<E extends ScopeModel> implements Deployer
         }
     }
 
+    /**
+     * 部署完成
+     */
     protected void setCompletion() {
         this.state = COMPLETION;
         for (DeployListener<E> listener : listeners) {
@@ -157,6 +165,9 @@ public abstract class AbstractDeployer<E extends ScopeModel> implements Deployer
         }
     }
 
+    /**
+     * 开始停止
+     */
     protected void setStopping() {
         this.state = STOPPING;
         for (DeployListener<E> listener : listeners) {
@@ -173,6 +184,9 @@ public abstract class AbstractDeployer<E extends ScopeModel> implements Deployer
         }
     }
 
+    /**
+     * 已停止
+     */
     protected void setStopped() {
         this.state = STOPPED;
         for (DeployListener<E> listener : listeners) {

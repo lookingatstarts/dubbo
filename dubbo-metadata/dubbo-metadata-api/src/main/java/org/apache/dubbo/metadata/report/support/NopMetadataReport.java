@@ -31,8 +31,7 @@ public class NopMetadataReport implements MetadataReport {
     public NopMetadataReport() {}
 
     @Override
-    public void storeProviderMetadata(
-            MetadataIdentifier providerMetadataIdentifier, ServiceDefinition serviceDefinition) {}
+    public void storeProviderMetadata(MetadataIdentifier providerMetadataIdentifier, ServiceDefinition serviceDefinition) {}
 
     @Override
     public String getServiceDefinition(MetadataIdentifier metadataIdentifier) {

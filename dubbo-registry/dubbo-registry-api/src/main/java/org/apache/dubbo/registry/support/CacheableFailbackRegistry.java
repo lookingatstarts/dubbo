@@ -70,7 +70,7 @@ import static org.apache.dubbo.common.constants.RegistryConstants.PROVIDERS_CATE
 /**
  * <p>
  * Based on FailbackRegistry, it adds a URLAddress and URLParam cache to save RAM space.
- *
+ * 增加urlAddress urlParam缓存用于节省空间
  * <p>
  * It's useful for registries whose sdk returns raw string as provider instance. For example, Zookeeper and etcd.
  *

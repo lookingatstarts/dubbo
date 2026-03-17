@@ -71,16 +71,23 @@ public class DefaultExecutorRepository implements ExecutorRepository, ExtensionA
     private volatile ScheduledExecutorService serviceExportExecutor;
 
     private volatile ExecutorService serviceReferExecutor;
-
+    /**
+     *
+     */
     private final ConcurrentMap<String, ConcurrentMap<String, ExecutorService>> data = new ConcurrentHashMap<>();
 
     private final Object LOCK = new Object();
+    /**
+     *
+     */
     private ExtensionAccessor extensionAccessor;
 
     private final ApplicationModel applicationModel;
     private final FrameworkExecutorRepository frameworkExecutorRepository;
     private ExecutorSupport executorSupport;
-
+    /**
+     * 缓存线程池对象
+     */
     private final DataStore dataStore;
 
     public DefaultExecutorRepository(ApplicationModel applicationModel) {
@@ -92,20 +99,17 @@ public class DefaultExecutorRepository implements ExecutorRepository, ExtensionA
 
     /**
      * Get called when the server or client instance initiating.
-     *
-     * @param url
-     * @return
+     * server或者client 实例初始化时调用
      */
     @Override
     public synchronized ExecutorService createExecutorIfAbsent(URL url) {
+        // 线程池名字/ID
         String executorKey = getExecutorKey(url);
         ConcurrentMap<String, ExecutorService> executors =
                 ConcurrentHashMapUtils.computeIfAbsent(data, executorKey, k -> new ConcurrentHashMap<>());
-
         String executorCacheKey = getExecutorSecondKey(url);
-
+        // 设置线程名字
         url = setThreadNameIfAbsent(url, executorCacheKey);
-
         URL finalUrl = url;
         ExecutorService executor =
                 ConcurrentHashMapUtils.computeIfAbsent(executors, executorCacheKey, k -> createExecutor(finalUrl));
@@ -119,12 +123,16 @@ public class DefaultExecutorRepository implements ExecutorRepository, ExtensionA
         return executor;
     }
 
+    /**
+     * 设置线程池中线程的名字
+     */
     protected URL setThreadNameIfAbsent(URL url, String executorCacheKey) {
         if (url.getParameter(THREAD_NAME_KEY) == null) {
             String protocol = url.getProtocol();
             if (StringUtils.isEmpty(protocol)) {
                 protocol = DEFAULT_PROTOCOL;
             }
+            // threadName: {protocol}-protocol-executorCacheKey
             url = url.putAttribute(THREAD_NAME_KEY, protocol + "-protocol-" + executorCacheKey);
         }
         return url;
@@ -148,6 +156,7 @@ public class DefaultExecutorRepository implements ExecutorRepository, ExtensionA
 
     private String getConsumerKey(URL url) {
         // Consumer's executor is sharing globally, key=Integer.MAX_VALUE
+        // 消费端的线程池是全局共享的
         return String.valueOf(Integer.MAX_VALUE);
     }
 
@@ -158,6 +167,7 @@ public class DefaultExecutorRepository implements ExecutorRepository, ExtensionA
 
     protected String getProviderKey(URL url) {
         // Provider's executor is sharing by protocol.
+        // 提供端的线程池是协议间共享的，同一个协议，使用一个线程池
         return String.valueOf(url.getPort());
     }
 
@@ -168,14 +178,13 @@ public class DefaultExecutorRepository implements ExecutorRepository, ExtensionA
 
     /**
      * Return the executor key based on the type (internal or biz) of the current service.
-     *
-     * @param url
-     * @return
      */
     private String getExecutorKey(URL url) {
+        // 消费者：CONSUMER_SHARED_SERVICE_EXECUTOR
         if (CONSUMER_SIDE.equalsIgnoreCase(url.getParameter(SIDE_KEY))) {
             return CONSUMER_SHARED_EXECUTOR_SERVICE_COMPONENT_KEY;
         }
+        // 提供者：ExecutorService
         return EXECUTOR_SERVICE_COMPONENT_KEY;
     }
 
@@ -187,6 +196,9 @@ public class DefaultExecutorRepository implements ExecutorRepository, ExtensionA
         }
     }
 
+    /**
+     * 获取线程池实现类
+     */
     protected ExecutorService createExecutor(URL url) {
         return (ExecutorService) extensionAccessor
                 .getExtensionLoader(ThreadPool.class)
@@ -197,7 +209,6 @@ public class DefaultExecutorRepository implements ExecutorRepository, ExtensionA
     @Override
     public ExecutorService getExecutor(URL url) {
         Map<String, ExecutorService> executors = data.get(getExecutorKey(url));
-
         /*
          * It's guaranteed that this method is called after {@link #createExecutorIfAbsent(URL)}, so data should already
          * have Executor instances generated and stored.
@@ -212,7 +223,6 @@ public class DefaultExecutorRepository implements ExecutorRepository, ExtensionA
 
             return null;
         }
-
         // Consumer's executor is sharing globally, key=Integer.MAX_VALUE. Provider's executor is sharing by protocol.
         String executorCacheKey = getExecutorSecondKey(url);
         ExecutorService executor = executors.get(executorCacheKey);
@@ -232,7 +242,6 @@ public class DefaultExecutorRepository implements ExecutorRepository, ExtensionA
     @Override
     public ExecutorService getExecutor(ServiceModel serviceModel, URL url) {
         Map<String, ExecutorService> executors = data.get(getExecutorKey(serviceModel));
-
         /*
          * It's guaranteed that this method is called after {@link #createExecutorIfAbsent(URL)}, so data should already
          * have Executor instances generated and stored.

@@ -27,6 +27,7 @@ import static org.apache.dubbo.metadata.MetadataConstants.DEFAULT_PATH_TAG;
  * 2019-08-09
  */
 public class BaseServiceMetadataIdentifier {
+
     protected String serviceInterface;
     protected String version;
     protected String group;

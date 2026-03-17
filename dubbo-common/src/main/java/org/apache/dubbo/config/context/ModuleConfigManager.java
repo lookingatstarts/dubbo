@@ -59,12 +59,20 @@ public class ModuleConfigManager extends AbstractConfigManager implements Module
 
     public static final String NAME = "moduleConfig";
 
+    /**
+     * 服务配置缓存
+     */
     private final Map<String, AbstractInterfaceConfig> serviceConfigCache = new ConcurrentHashMap<>();
+    /**
+     * ApplicationConfigManager
+     */
     private final ConfigManager applicationConfigManager;
 
     public ModuleConfigManager(ModuleModel moduleModel) {
         super(
                 moduleModel,
+                // Module配置支持：Module和service reference相关的配置
+                // ModuleConfig ServiceConfigBase ReferenceConfigBase ProviderConfig ConsumerConfig
                 Arrays.asList(
                         ModuleConfig.class,
                         ServiceConfigBase.class,
@@ -74,8 +82,9 @@ public class ModuleConfigManager extends AbstractConfigManager implements Module
         applicationConfigManager = moduleModel.getApplicationModel().getApplicationConfigManager();
     }
 
-    // ModuleConfig correlative methods
-
+    /**
+     * ModuleConfig correlative methods
+     */
     @DisableInject
     public void setModule(ModuleConfig module) {
         addConfig(module);
@@ -85,8 +94,9 @@ public class ModuleConfigManager extends AbstractConfigManager implements Module
         return ofNullable(getSingleConfig(getTagName(ModuleConfig.class)));
     }
 
-    // ServiceConfig correlative methods
-
+    /**
+     * ServiceConfig correlative methods
+     */
     public void addService(ServiceConfigBase<?> serviceConfig) {
         addConfig(serviceConfig);
     }
@@ -95,7 +105,7 @@ public class ModuleConfigManager extends AbstractConfigManager implements Module
         serviceConfigs.forEach(this::addService);
     }
 
-    public Collection<ServiceConfigBase> getServices() {
+    public Collection<ServiceConfigBase<?>> getServices() {
         return getConfigs(getTagName(ServiceConfigBase.class));
     }
 
@@ -103,8 +113,9 @@ public class ModuleConfigManager extends AbstractConfigManager implements Module
         return getConfig(ServiceConfigBase.class, id).orElse(null);
     }
 
-    // ReferenceConfig correlative methods
-
+    /**
+     * ReferenceConfig correlative methods
+     */
     public void addReference(ReferenceConfigBase<?> referenceConfig) {
         addConfig(referenceConfig);
     }
@@ -121,6 +132,9 @@ public class ModuleConfigManager extends AbstractConfigManager implements Module
         return getConfig(ReferenceConfigBase.class, id).orElse(null);
     }
 
+    /**
+     * providerConfig correlative methods
+     */
     public void addProvider(ProviderConfig providerConfig) {
         addConfig(providerConfig);
     }
@@ -135,6 +149,7 @@ public class ModuleConfigManager extends AbstractConfigManager implements Module
 
     /**
      * Only allows one default ProviderConfig
+     * 只能有一个默认的ProviderConfig
      */
     public Optional<ProviderConfig> getDefaultProvider() {
         List<ProviderConfig> providerConfigs = getDefaultConfigs(getConfigsMap(getTagName(ProviderConfig.class)));
@@ -148,8 +163,9 @@ public class ModuleConfigManager extends AbstractConfigManager implements Module
         return getConfigs(getTagName(ProviderConfig.class));
     }
 
-    // ConsumerConfig correlative methods
-
+    /**
+     * ConsumerConfig correlative methods
+     */
     public void addConsumer(ConsumerConfig consumerConfig) {
         addConfig(consumerConfig);
     }
@@ -177,13 +193,14 @@ public class ModuleConfigManager extends AbstractConfigManager implements Module
         return getConfigs(getTagName(ConsumerConfig.class));
     }
 
+    /**
+     * 刷新配置
+     */
     @Override
     public void refreshAll() {
-        // refresh all configs here
         getModule().ifPresent(ModuleConfig::refresh);
         getProviders().forEach(ProviderConfig::refresh);
         getConsumers().forEach(ConsumerConfig::refresh);
-
         getReferences().forEach(ReferenceConfigBase::refresh);
         getServices().forEach(ServiceConfigBase::refresh);
     }
@@ -286,17 +303,17 @@ public class ModuleConfigManager extends AbstractConfigManager implements Module
         configCache.remove(uniqueServiceName, config);
     }
 
+    /**
+     * 加载配置
+     */
     @Override
     public void loadConfigs() {
         // load dubbo.providers.xxx
         loadConfigsOfTypeFromProps(ProviderConfig.class);
-
         // load dubbo.consumers.xxx
         loadConfigsOfTypeFromProps(ConsumerConfig.class);
-
         // load dubbo.modules.xxx
         loadConfigsOfTypeFromProps(ModuleConfig.class);
-
         // check configs
         checkDefaultAndValidateConfigs(ProviderConfig.class);
         checkDefaultAndValidateConfigs(ConsumerConfig.class);

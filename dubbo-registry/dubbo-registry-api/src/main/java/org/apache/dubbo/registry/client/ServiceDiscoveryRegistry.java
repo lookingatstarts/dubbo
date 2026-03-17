@@ -71,11 +71,15 @@ import static org.apache.dubbo.registry.client.ServiceDiscoveryFactory.getExtens
  * - subscribe() triggers the whole subscribe process of the application level service discovery model.
  * - Maps interface to applications depending on ServiceNameMapping.
  * - Starts the new service discovery listener (InstanceListener) and makes NotifierListeners part of the InstanceListener.
+ *
+ * 服务发现方式注册
  */
 public class ServiceDiscoveryRegistry extends FailbackRegistry {
 
     protected final ErrorTypeAwareLogger logger = LoggerFactory.getErrorTypeAwareLogger(getClass());
-
+    /**
+     * 服务发现
+     */
     private final ServiceDiscovery serviceDiscovery;
 
     private final AbstractServiceNameMapping serviceNameMapping;
@@ -169,6 +173,7 @@ public class ServiceDiscoveryRegistry extends FailbackRegistry {
     public void doRegister(URL url) {
         // fixme, add registry-cluster is not necessary anymore
         url = addRegistryClusterKey(url);
+        // 注册服务
         serviceDiscovery.register(url);
     }
 
@@ -211,6 +216,7 @@ public class ServiceDiscoveryRegistry extends FailbackRegistry {
                 mappingLock.lock();
                 mappingByUrl = serviceNameMapping.getMapping(url);
                 try {
+                    // 监听器：接口-app映射关系
                     DefaultMappingListener mappingListener = new DefaultMappingListener(url, mappingByUrl, listener);
                     mappingByUrl = serviceNameMapping.getAndListen(this.getUrl(), url, mappingListener);
                     // update the initial mapping apps we started to listen, to make sure it reflects the real value
@@ -401,6 +407,7 @@ public class ServiceDiscoveryRegistry extends FailbackRegistry {
     }
 
     private class DefaultMappingListener implements MappingListener {
+
         private final ErrorTypeAwareLogger logger = LoggerFactory.getErrorTypeAwareLogger(DefaultMappingListener.class);
         private final URL url;
         private final NotifyListener listener;
@@ -416,7 +423,6 @@ public class ServiceDiscoveryRegistry extends FailbackRegistry {
         @Override
         public synchronized void onEvent(MappingChangedEvent event) {
             logger.info("Received mapping notification from meta server, " + event);
-
             if (stopped) {
                 logger.warn(
                         INTERNAL_ERROR,

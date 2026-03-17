@@ -32,8 +32,10 @@ import static org.apache.dubbo.common.constants.CommonConstants.DubboProperty.DU
 
 /**
  * TODO, Using randomly accessible file-based cache can be another choice if memory consumption turns to be an issue.
+ * 接口-应用 映射关系缓存管理器
  */
 public class MappingCacheManager extends AbstractCacheManager<Set<String>> {
+
     private static final String DEFAULT_FILE_NAME = ".mapping";
     private static final int DEFAULT_ENTRY_SIZE = 10000;
 
@@ -42,16 +44,17 @@ public class MappingCacheManager extends AbstractCacheManager<Set<String>> {
     }
 
     public MappingCacheManager(boolean enableFileCache, String name, ScheduledExecutorService executorService) {
+        // dubbo.mapping.cache.filePath
         String filePath = SystemPropertyConfigUtils.getSystemProperty(DUBBO_MAPPING_CACHE_FILEPATH);
+        // dubbo.mapping.cache.fileName
         String fileName = SystemPropertyConfigUtils.getSystemProperty(DUBBO_MAPPING_CACHE_FILENAME);
+        // 默认为.mapping
         if (StringUtils.isEmpty(fileName)) {
             fileName = DEFAULT_FILE_NAME;
         }
-
         if (StringUtils.isNotEmpty(name)) {
             fileName = fileName + "." + name;
         }
-
         String rawEntrySize = SystemPropertyConfigUtils.getSystemProperty(DUBBO_MAPPING_CACHE_ENTRYSIZE);
         int entrySize = StringUtils.parseInteger(rawEntrySize);
         entrySize = (entrySize == 0 ? DEFAULT_ENTRY_SIZE : entrySize);

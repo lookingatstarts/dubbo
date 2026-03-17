@@ -43,21 +43,26 @@ public class TypeDefinitionBuilder {
         BUILDERS = new ArrayList<>(tbs);
     }
 
+    /**
+     * 构建TypeDefinition
+     */
     public static TypeDefinition build(Type type, Class<?> clazz, Map<String, TypeDefinition> typeCache) {
         TypeBuilder builder = getGenericTypeBuilder(clazz);
         TypeDefinition td;
-
         if (clazz.isPrimitive() || ClassUtils.isSimpleType(clazz)) { // changed since 2.7.6
             td = new TypeDefinition(clazz.getCanonicalName());
             typeCache.put(clazz.getCanonicalName(), td);
         } else if (builder != null) {
             td = builder.build(type, clazz, typeCache);
-        } else {
+        } else { // 默认方式构建
             td = DefaultTypeBuilder.build(clazz, typeCache);
         }
         return td;
     }
 
+    /**
+     * 获取处理clazz类型的TypeBuilder
+     */
     private static TypeBuilder getGenericTypeBuilder(Class<?> clazz) {
         for (TypeBuilder builder : BUILDERS) {
             try {
@@ -65,7 +70,6 @@ public class TypeDefinitionBuilder {
                     return builder;
                 }
             } catch (NoClassDefFoundError cnfe) {
-                // ignore
                 logger.info("Throw classNotFound (" + cnfe.getMessage() + ") in " + builder.getClass());
             }
         }

@@ -21,6 +21,10 @@ import org.apache.dubbo.rpc.model.FrameworkModel;
 import org.apache.dubbo.rpc.model.ModuleModel;
 
 /**
+ * 为实例提供生命周期的管理
+ * 1、子销毁不影响父，父销毁影响所有子
+ * 2、配置/资源/扩展 子优先，父兜底
+ * 3、Framework:
  * Extension SPI Scope
  * @see SPI
  * @see ExtensionDirector
@@ -72,7 +76,8 @@ public enum ExtensionScope {
     MODULE,
 
     /**
-     * self-sufficient, creates an instance for per scope, for special SPI extension, like {@link ExtensionInjector}
+     * self-sufficient(自给自足), creates an instance for per scope(每一个scope都需要创建一个实例),
+     * for special SPI extension, like {@link ExtensionInjector} 对于特殊的spi接口
      */
     SELF
 }
